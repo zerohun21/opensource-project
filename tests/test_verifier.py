@@ -1,0 +1,32 @@
+from pathlib import Path
+
+from reportlab.pdfgen import canvas
+
+from core.detect import detect_text
+from core.models import Kind
+from core.reader import read_pdf
+from core.verifier import verify
+
+SAMPLE = Path(__file__).parent.parent / "samples" / "sample_fake.pdf"
+
+
+def clean_pdf(path: Path) -> Path:
+    c = canvas.Canvas(str(path))
+    for setter in (c.setAuthor, c.setTitle, c.setSubject, c.setKeywords, c.setCreator, c.setProducer):
+        setter("")
+    c.drawString(72, 700, "nothing personal here")
+    c.save()
+    return path
+
+
+def test_original_sample_fails() -> None:
+    phone = [c for c in detect_text(read_pdf(SAMPLE)) if c.kind == Kind.PHONE]
+    res = verify(SAMPLE, phone)
+    assert res.leaked_in_target == phone
+    assert "/Author" in res.metadata
+    assert res.residual and not res.ok
+
+
+def test_clean_pdf_ok(tmp_path: Path) -> None:
+    res = verify(clean_pdf(tmp_path / "clean.pdf"), [])
+    assert res.ok, res
