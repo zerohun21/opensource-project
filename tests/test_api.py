@@ -80,3 +80,26 @@ def test_startup_clears_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     (tmp_path / "leftover" / "source.pdf").write_bytes(b"%PDF-")
     with TestClient(main.app):
         assert list(tmp_path.iterdir()) == []
+
+
+def test_mask_with_declined_candidate(client: TestClient) -> None:
+    pytest.importorskip("core.masker")
+    import pypdfium2 as pdfium
+
+    doc = _upload(client)
+    cands = [{"page": c["page"], "kind": c["kind"], "bbox": c["bbox"]} for c in doc["candidates"]]
+    off = next(c for c in cands if c["kind"] == "name")  # 사용자가 '개인정보 아님'으로 끈 후보
+    targets = [c for c in cands if c is not off]
+    res = client.post(f"/api/docs/{doc['id']}/mask", json={"targets": targets, "declined": [off]})
+    assert res.headers["X-Verify"] == "pass"
+
+    rep = client.get(f"/api/docs/{doc['id']}/report").content
+    pdf = pdfium.PdfDocument(rep)
+    text = "".join(p.get_textpage().get_text_range() for p in pdf)
+    pdf.close()
+    assert "제외한 후보: 1건" in text and "통과" in text
+
+    # 끄지 않았는데 남은 것은 여전히 실패
+    doc = _upload(client)
+    res = client.post(f"/api/docs/{doc['id']}/mask", json={"targets": targets})
+    assert res.headers["X-Verify"] == "fail"

@@ -30,3 +30,11 @@ def test_original_sample_fails() -> None:
 def test_clean_pdf_ok(tmp_path: Path) -> None:
     res = verify(clean_pdf(tmp_path / "clean.pdf"), [])
     assert res.ok, res
+
+
+def test_declined_residual_not_failure() -> None:
+    cands = detect_text(read_pdf(SAMPLE))
+    phone = [c for c in cands if c.kind == Kind.PHONE]
+    res = verify(SAMPLE, [], declined=phone)
+    assert len(res.declined_residual) == 1
+    assert all(c.kind != Kind.PHONE for c in res.residual)

@@ -21,6 +21,8 @@ class VerifyResult:
     targets: list[Candidate]
     leaked_in_target: list[Candidate] = field(default_factory=list)  # 가린 상자 안에 글자가 남은 대상
     residual: list[Candidate] = field(default_factory=list)  # 다시 탐지된 후보
+    declined: list[Candidate] = field(default_factory=list)  # 사용자가 검토 화면에서 끈 후보
+    declined_residual: list[Candidate] = field(default_factory=list)  # 다시 탐지됐지만 사용자가 끈 자리(판정 제외)
     metadata: list[str] = field(default_factory=list)  # 값이 남은 메타데이터 키(XMP는 "/Metadata")
     annot_pages: list[int] = field(default_factory=list)  # /Annots가 남은 쪽(0부터)
     embedded_files: bool = False
@@ -31,15 +33,18 @@ class VerifyResult:
         return not (self.leaked_in_target or self.residual or self.metadata or self.annot_pages or self.embedded_files)
 
 
-def verify(masked_pdf: Path, targets: list[Candidate]) -> VerifyResult:
+def verify(masked_pdf: Path, targets: list[Candidate], declined: list[Candidate] | None = None) -> VerifyResult:
     pages = read_pdf(masked_pdf)
-    res = VerifyResult(targets=targets)
+    res = VerifyResult(targets=targets, declined=declined or [])
     res.unchecked_pages = [p.index for p in pages if p.source == "ocr"]  # ponytail: OCR(⑤) 연결 시 검사
     for t in targets:
         words = pages[t.page].words if t.page < len(pages) else []
         if any(cb.intersects(t.bbox) for w in words for cb in w.chars):
             res.leaked_in_target.append(t)
-    res.residual = detect_text(pages)
+    # 사용자가 끈 후보와 같은 쪽·같은 종류로 겹치는 재탐지는 이미 결정된 것이라 실패로 보지 않는다
+    for c in detect_text(pages):
+        mine = any(d.page == c.page and d.kind == c.kind and d.bbox.intersects(c.bbox) for d in res.declined)
+        (res.declined_residual if mine else res.residual).append(c)
 
     reader = PdfReader(masked_pdf)
     info = reader.trailer.get("/Info")
