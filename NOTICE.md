@@ -11,7 +11,7 @@ MaskMyInfo는 아래 오픈소스를 사용한다. (초안 — 의존성 확정 
 | 5 | Tesseract OCR | 스캔본 글자 인식 엔진 | Apache-2.0 |
 | 6 | pytesseract | Tesseract 파이썬 래퍼 | Apache-2.0 |
 | 7 | kiwipiepy | 한국어 형태소 분석(이름 탐지) | Apache-2.0 |
-| 8 | Noto Sans KR | 한글 투명 글자·보고서 폰트 | SIL OFL-1.1 |
+| 8 | Noto Sans KR | 한글 투명 글자·보고서 폰트 (`fonts/NotoSansKR-Variable.ttf`, google/fonts `ofl/notosanskr` 가변 TTF, 라이선스 전문 `fonts/OFL.txt`) | SIL OFL-1.1 |
 | 9 | opencv-python-headless | 이미지 전처리, 영역 칠하기, 얼굴 탐지 실행 | Apache-2.0 (패키징 스크립트 MIT) |
 | 10 | YuNet 모델 | 얼굴 탐지 모델 | MIT |
 | 11 | FastAPI | 웹 서버 | MIT |
