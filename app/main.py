@@ -1,11 +1,16 @@
 """FastAPI 서버 진입점. 업로드·검토 화면(3단계 사용자 확인)과 처리 API를 제공한다.
 
 개인정보 원문은 응답·로그에 넣지 않는다. 후보는 위치·종류만 내보낸다.
+업로드 원본은 가리기가 끝나면 바로 지우고, 결과·보고서는 TTL(30분) 뒤 요청이 올 때 지운다.
 """
 
 from __future__ import annotations
 
+import shutil
+import time
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -18,12 +23,40 @@ from pydantic import BaseModel
 from core.detect import detect_text
 from core.models import BBox, Candidate, Kind
 from core.reader import read_pdf
+from core.report import make_report
+from core.verifier import verify
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUTS = ROOT / "outputs"  # gitignore 대상. 테스트에서 바꿔 끼운다.
 MAX_BYTES = 20 * 1024 * 1024
+TTL_SECONDS = 30 * 60
 
-app = FastAPI(title="MaskMyInfo")
+
+def _purge(max_age: float) -> None:
+    """outputs/ 아래에서 max_age초보다 오래된 문서 폴더를 지운다(0이면 전부)."""
+    if not OUTPUTS.is_dir():
+        return
+    now = time.time()
+    for d in OUTPUTS.iterdir():
+        if d.is_dir() and now - d.stat().st_mtime >= max_age:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    _purge(0)  # 이전 실행에서 남은 원본·결과를 비운다
+    yield
+
+
+app = FastAPI(title="MaskMyInfo", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def purge_expired(request: Request, call_next: Any) -> Any:
+    # ponytail: 요청마다 outputs/ 를 훑는다. 문서가 수천 개 쌓이면 주기 작업으로 바꾼다.
+    if request.url.path.startswith("/api/"):
+        _purge(TTL_SECONDS)
+    return await call_next(request)
 
 
 @app.get("/health")
@@ -31,16 +64,16 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-def _doc_dir(doc_id: str) -> Path:
-    """id를 UUID로 검사해 경로 조작을 막고, 없는 문서면 404."""
+def _doc_file(doc_id: str, name: str) -> Path:
+    """id를 UUID로 검사해 경로 조작을 막고, 그 문서 폴더의 name 파일이 없으면 404."""
     try:
         uuid.UUID(doc_id)
     except ValueError:
         raise HTTPException(404, "문서를 찾을 수 없습니다") from None
-    d = OUTPUTS / doc_id
-    if not (d / "source.pdf").is_file():
+    f = OUTPUTS / doc_id / name
+    if not f.is_file():
         raise HTTPException(404, "문서를 찾을 수 없습니다")
-    return d
+    return f
 
 
 @app.post("/api/docs")
@@ -62,7 +95,7 @@ async def upload(request: Request) -> dict[str, Any]:
     try:
         pages = read_pdf(src)
     except Exception:
-        src.unlink()
+        shutil.rmtree(d, ignore_errors=True)
         raise HTTPException(400, "PDF를 읽을 수 없습니다") from None
 
     candidates = detect_text(pages)
@@ -78,7 +111,7 @@ async def upload(request: Request) -> dict[str, Any]:
 
 @app.get("/api/docs/{doc_id}/pdf")
 def original_pdf(doc_id: str) -> FileResponse:
-    return FileResponse(_doc_dir(doc_id) / "source.pdf", media_type="application/pdf")
+    return FileResponse(_doc_file(doc_id, "source.pdf"), media_type="application/pdf")
 
 
 class Target(BaseModel):
@@ -93,11 +126,11 @@ class MaskRequest(BaseModel):
 
 @app.post("/api/docs/{doc_id}/mask")
 def mask(doc_id: str, req: MaskRequest) -> FileResponse:
-    """사용자가 확정한 상자들로 4단계 가리기를 돌려 결과 PDF를 돌려준다."""
+    """4단계 가리기 → 5단계 재검증·보고서. 결과 PDF를 돌려주고 판정은 X-Verify 헤더로 알린다."""
     from core.masker import mask_pdf  # 호출 시점에 가져온다
 
-    d = _doc_dir(doc_id)
-    src = d / "source.pdf"
+    src = _doc_file(doc_id, "source.pdf")
+    d = src.parent
     pages = read_pdf(src)
     try:
         targets = [Candidate(t.page, t.kind, BBox(**t.bbox), source="user") for t in req.targets]
@@ -107,7 +140,18 @@ def mask(doc_id: str, req: MaskRequest) -> FileResponse:
         raise HTTPException(422, "없는 쪽 번호입니다")
     dst = d / "masked.pdf"
     mask_pdf(src, pages, targets, dst)
-    return FileResponse(dst, media_type="application/pdf", filename="masked.pdf")
+    result = verify(dst, targets)
+    make_report(result, f"업로드 문서 {doc_id[:8]}", d / "report.pdf")
+    src.unlink()  # 원본(개인정보 포함)은 더 쓸 일이 없다
+    return FileResponse(
+        dst, media_type="application/pdf", filename="masked.pdf",
+        headers={"X-Verify": "pass" if result.ok else "fail"},
+    )
+
+
+@app.get("/api/docs/{doc_id}/report")
+def report(doc_id: str) -> FileResponse:
+    return FileResponse(_doc_file(doc_id, "report.pdf"), media_type="application/pdf", filename="report.pdf")
 
 
 # API 라우트 뒤에 붙여야 /api/* 가 정적 파일에 가려지지 않는다.
