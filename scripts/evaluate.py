@@ -1,11 +1,14 @@
 """평가: 가상 문서 세트로 종류별 재현율·정밀도, 가리기→재검증 통과율, 가리기 방식 비교표를 재고 docs/evaluation.md에 쓴다.
 
 실행(저장소 루트에서): python -m scripts.evaluate
+보류 세트: python -m scripts.evaluate samples/holdout [samples/private/holdout] → "보류 세트 결과" 표를 화면에 출력
+(글자 레이어 없는 쪽은 core.ocr로 읽고, 모든 쪽에서 core.detect.faces로 얼굴을 찾는다.)
 """
 
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 from collections import Counter
 from dataclasses import dataclass, field
@@ -18,8 +21,10 @@ from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 
 from core.detect import detect_text
+from core.detect.faces import detect_faces
 from core.masker import mask_pdf
 from core.models import BBox, Candidate, Kind, Page
+from core.ocr import ocr_page
 from core.reader import read_pdf, render_page
 from core.verifier import verify
 
@@ -27,8 +32,11 @@ ROOT = Path(__file__).resolve().parent.parent
 EVAL_DIR = ROOT / "samples" / "eval"
 SAMPLE = ROOT / "samples" / "sample_fake.pdf"
 DOC = ROOT / "docs" / "evaluation.md"
+HOLDOUT_MARK = "## 보류 세트 결과"  # 이 절부터 끝까지는 ⑩a 재실행 때 보존한다
+DPI = 300
 TEXT_KINDS = [Kind.NAME, Kind.STUDENT_ID, Kind.RRN, Kind.PHONE, Kind.EMAIL]
-KIND_KO = {Kind.NAME: "이름", Kind.STUDENT_ID: "학번", Kind.RRN: "주민등록번호", Kind.PHONE: "전화번호", Kind.EMAIL: "이메일"}
+KIND_KO = {Kind.NAME: "이름", Kind.STUDENT_ID: "학번", Kind.RRN: "주민등록번호", Kind.PHONE: "전화번호", Kind.EMAIL: "이메일",
+           Kind.FACE: "얼굴"}
 
 
 @dataclass
@@ -49,6 +57,10 @@ class EvalResult:
     verify_ok: int = 0
     truth_left: int = 0  # 가린 뒤 결과 글자에 그대로 남은 정답 값 수
     sizes_kb: list[float] = field(default_factory=list)  # (원본, 결과) 평균용 결과 크기
+    scan_truth: Counter = field(default_factory=Counter)  # 스캔(OCR) 쪽 정답 수
+    scan_tp: Counter = field(default_factory=Counter)
+    misses: list[tuple[str, int, Kind]] = field(default_factory=list)  # 놓친 정답 (파일, 쪽, 종류)
+    false_pos: list[tuple[str, int, Kind]] = field(default_factory=list)  # 틀린 후보
 
     def recall(self, k: Kind) -> float | None:
         return self.tp_truth[k] / self.n_truth[k] if self.n_truth[k] else None
@@ -61,6 +73,9 @@ def _truth_boxes(file: str, pages: list[Page], entries: list[dict]) -> list[Trut
     """정답 값이 쪽 글자에 나오는 모든 자리를 상자로 바꾼다. 못 찾으면 세트가 잘못된 것이므로 멈춘다."""
     out: list[Truth] = []
     for e in entries:
+        if "boxes" in e:  # 정답 상자를 세트가 직접 준다(스캔본·얼굴)
+            out += [Truth(file, e["page"], Kind(e["kind"]), BBox(*b)) for b in e["boxes"]]
+            continue
         text = pages[e["page"]].text
         start = text.find(e["value"])
         if start < 0:
@@ -72,30 +87,53 @@ def _truth_boxes(file: str, pages: list[Page], entries: list[dict]) -> list[Trut
     return out
 
 
-def evaluate(eval_dir: Path = EVAL_DIR) -> EvalResult:
+def _read(pdf: Path) -> tuple[list[Page], list[Candidate]]:
+    """앱과 같은 읽기에 OCR(글자 레이어 없는 쪽)과 얼굴 탐지를 더한 쪽·후보."""
+    pages, faces = [], []
+    for p in read_pdf(pdf):
+        img = render_page(pdf, p.index, DPI)
+        pages.append(ocr_page(img, p.index, p.width, p.height, DPI) if p.source == "ocr" else p)
+        faces += detect_faces(img, p.index, DPI)
+    return pages, detect_text(pages) + faces
+
+
+def evaluate(*eval_dirs: Path, res: EvalResult | None = None) -> EvalResult:
+    res = res or EvalResult()
+    for eval_dir in eval_dirs or (EVAL_DIR,):
+        _evaluate_dir(eval_dir, res)
+    return res
+
+
+def _evaluate_dir(eval_dir: Path, res: EvalResult) -> None:
     entries = json.loads((eval_dir / "truth.json").read_text(encoding="utf-8"))
-    res = EvalResult()
     with tempfile.TemporaryDirectory() as tmp:
         for pdf in sorted(eval_dir.glob("*.pdf")):
-            pages = read_pdf(pdf)
+            pages, cands = _read(pdf)
             mine = [e for e in entries if e["file"] == pdf.name]
             truths = _truth_boxes(pdf.name, pages, mine)
-            cands = detect_text(pages)
             for t in truths:
+                hit = any(c.kind == t.kind and c.page == t.page and c.bbox.intersects(t.box) for c in cands)
                 res.n_truth[t.kind] += 1
-                res.tp_truth[t.kind] += any(c.kind == t.kind and c.page == t.page and c.bbox.intersects(t.box) for c in cands)
+                res.tp_truth[t.kind] += hit
+                if pages[t.page].source == "ocr":
+                    res.scan_truth[t.kind] += 1
+                    res.scan_tp[t.kind] += hit
+                if not hit:
+                    res.misses.append((pdf.name, t.page, t.kind))
             for c in cands:
+                ok = any(t.kind == c.kind and t.page == c.page and c.bbox.intersects(t.box) for t in truths)
                 res.n_cand[c.kind] += 1
-                res.tp_cand[c.kind] += any(t.kind == c.kind and t.page == c.page and c.bbox.intersects(t.box) for t in truths)
+                res.tp_cand[c.kind] += ok
+                if not ok:
+                    res.false_pos.append((pdf.name, c.page, c.kind))
 
             # 자동 모드 가정: 탐지 후보를 그대로 가린다(사용자 확인 단계 없음)
             out = mask_pdf(pdf, pages, cands, Path(tmp) / pdf.name)
             res.docs += 1
             res.verify_ok += verify(out, cands).ok
             masked = read_pdf(out)
-            res.truth_left += sum(e["value"] in masked[e["page"]].text for e in mine)
+            res.truth_left += sum(bool(e["value"]) and e["value"] in masked[e["page"]].text for e in mine)
             res.sizes_kb.append(out.stat().st_size / 1024)
-    return res
 
 
 # ---- 가리기 방식 비교 (sample_fake.pdf 1쪽) ----
@@ -196,6 +234,41 @@ def to_markdown(r: EvalResult, cmp: list[tuple[str, int, float, bool]]) -> str:
     return "\n".join(lines)
 
 
+def holdout_markdown(dev: EvalResult, hold: EvalResult) -> str:
+    """개발 세트와 보류 세트를 나란히 놓은 표 + 놓친 정답·틀린 후보 목록(파일·쪽·종류만, 값은 안 씀)."""
+    kinds = TEXT_KINDS + ([Kind.FACE] if hold.n_truth[Kind.FACE] or hold.n_cand[Kind.FACE] else [])
+    lines = [
+        "| 종류 | 개발 재현율 | 보류 재현율 | 보류: 글자 PDF | 보류: 스캔본 | 개발 정밀도 | 보류 정밀도 |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for k in kinds:
+        text_n = hold.n_truth[k] - hold.scan_truth[k]
+        text_tp = hold.tp_truth[k] - hold.scan_tp[k]
+        lines.append(
+            f"| {KIND_KO[k]} | {_pct(dev.recall(k))} | {_pct(hold.recall(k))} ({hold.tp_truth[k]}/{hold.n_truth[k]}) "
+            f"| {text_tp}/{text_n} | {hold.scan_tp[k]}/{hold.scan_truth[k]} "
+            f"| {_pct(dev.precision(k))} | {_pct(hold.precision(k))} ({hold.tp_cand[k]}/{hold.n_cand[k]}) |")
+    nt, tt = sum(hold.n_truth.values()), sum(hold.tp_truth.values())
+    nc, tc = sum(hold.n_cand.values()), sum(hold.tp_cand.values())
+    lines += [
+        f"| **전체** | {_pct(sum(dev.tp_truth.values()) / max(sum(dev.n_truth.values()), 1))} "
+        f"| {_pct(tt / nt if nt else None)} ({tt}/{nt}) | | "
+        f"| {_pct(sum(dev.tp_cand.values()) / max(sum(dev.n_cand.values()), 1))} | {_pct(tc / nc if nc else None)} ({tc}/{nc}) |",
+        "",
+        f"보류 세트 문서 {hold.docs}개 · 재검증 통과 {hold.verify_ok}/{hold.docs} · 가린 뒤 남은 정답 값 {hold.truth_left}건",
+        "",
+        "놓친 정답: " + (", ".join(f"{f} {p + 1}쪽 {KIND_KO[k]}" for f, p, k in hold.misses) or "없음"),
+        "",
+        "틀린 후보: " + (", ".join(f"{f} {p + 1}쪽 {KIND_KO[k]}" for f, p, k in hold.false_pos) or "없음"),
+    ]
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
-    DOC.write_text(to_markdown(evaluate(), compare()), encoding="utf-8")
-    print(DOC)
+    if len(sys.argv) > 1:
+        print(holdout_markdown(evaluate(), evaluate(*(Path(a) for a in sys.argv[1:]))))
+    else:
+        old = DOC.read_text(encoding="utf-8") if DOC.exists() else ""
+        tail = old[old.index(HOLDOUT_MARK):] if HOLDOUT_MARK in old else ""
+        DOC.write_text(to_markdown(evaluate(), compare()) + ("\n" + tail if tail else ""), encoding="utf-8")
+        print(DOC)
