@@ -16,7 +16,7 @@ MaskMyInfo는 아래 오픈소스를 사용한다. (초안 — 의존성 확정 
 | 10 | YuNet 모델 | 얼굴 탐지 모델 | MIT |
 | 11 | FastAPI | 웹 서버 | MIT |
 | 12 | Uvicorn | ASGI 서버 | BSD-3-Clause |
-| 13 | pdf.js | 브라우저 PDF 미리보기 | Apache-2.0 |
+| 13 | pdf.js (pdfjs-dist 6.4.299, `app/static/pdfjs/`에 동봉) | 브라우저 PDF 미리보기 | Apache-2.0 |
 | 14 | Docker | 실행 환경 | Apache-2.0 |
 | 15 | pip-licenses | 의존성 라이선스 점검 | MIT |
 
