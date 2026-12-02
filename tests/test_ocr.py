@@ -69,3 +69,12 @@ def test_chars_match_text_length() -> None:
     img, pdf_page = _render()
     page = ocr_page(img, 0, pdf_page.get_width(), pdf_page.get_height(), DPI)
     assert page.words and all(len(w.chars) == len(w.text) for w in page.words)
+
+
+def test_split_pieces_are_joined() -> None:
+    """Tesseract가 띄어 읽는 조각(`900101 - 1234567`, 음절)을 한 단어로 붙이고, 가는 글꼴의 한글 이름도 읽는다."""
+    img, pdf_page = _render()
+    words = [w.text for w in ocr_page(img, 0, pdf_page.get_width(), pdf_page.get_height(), DPI).words]
+    assert any("900101-1234567" in w for w in words)
+    assert any("홍길동" in w for w in words)
+    assert all(len(w.chars) == len(w.text) for w in ocr_page(img, 0, 1, 1, DPI).words)
