@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from core.detect import detect_text
+from core.detect import detect_all
 from core.models import BBox, Candidate, Kind
 from core.reader import read_pdf
 from core.report import make_report
@@ -98,7 +98,7 @@ async def upload(request: Request) -> dict[str, Any]:
         shutil.rmtree(d, ignore_errors=True)
         raise HTTPException(400, "PDF를 읽을 수 없습니다") from None
 
-    candidates = detect_text(pages)
+    candidates = detect_all(src, pages)
     return {
         "id": doc_id,
         "pages": [{"index": p.index, "width": p.width, "height": p.height} for p in pages],
