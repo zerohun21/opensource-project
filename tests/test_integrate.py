@@ -68,10 +68,10 @@ def test_scan_upload_mask_verify(tmp_path: Path, client: TestClient) -> None:
     assert res.headers["X-Verify"] == "pass"
 
 
-@needs_ocr
-def test_image_ocr_catches_unmasked_scan(tmp_path: Path) -> None:
+def test_pixel_check_catches_unmasked_scan(tmp_path: Path) -> None:
+    """글자 레이어가 없는 스캔본이라 글자 레이어 검사로는 못 잡는다 — 픽셀 검사만으로 잡혀야 한다(OCR 불필요)."""
     scan = scan_pdf(tmp_path / "scan.pdf")
-    phone = [c for c in detect_text(read_pdf(scan)) if c.kind == Kind.PHONE]
+    phone = [c for c in detect_text(read_pdf(SAMPLE)) if c.kind == Kind.PHONE]
     assert phone
-    res = verify(scan, phone)  # 가리지 않은 스캔본: 상자 안에서 글자가 읽혀야 한다
-    assert res.leaked_in_target and not res.unchecked_pages and not res.ok
+    res = verify(scan, phone)
+    assert res.leaked_in_target == phone and not res.ok
