@@ -1,0 +1,344 @@
+[
+ {
+  "file": "01_form_basic.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "홍길동"
+ },
+ {
+  "file": "01_form_basic.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "20261234"
+ },
+ {
+  "file": "01_form_basic.pdf",
+  "page": 0,
+  "kind": "rrn",
+  "value": "900101-1234567"
+ },
+ {
+  "file": "01_form_basic.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "010-1234-5678"
+ },
+ {
+  "file": "01_form_basic.pdf",
+  "page": 0,
+  "kind": "email",
+  "value": "gildong.hong@example.com"
+ },
+ {
+  "file": "02_form_nohyphen.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "박샘플"
+ },
+ {
+  "file": "02_form_nohyphen.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "2025123456"
+ },
+ {
+  "file": "02_form_nohyphen.pdf",
+  "page": 0,
+  "kind": "rrn",
+  "value": "9502152345678"
+ },
+ {
+  "file": "02_form_nohyphen.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "01098765432"
+ },
+ {
+  "file": "03_form_landline.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "최예시"
+ },
+ {
+  "file": "03_form_landline.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "정가명"
+ },
+ {
+  "file": "03_form_landline.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "02-123-4567"
+ },
+ {
+  "file": "03_form_landline.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "031-765-4321"
+ },
+ {
+  "file": "03_form_landline.pdf",
+  "page": 0,
+  "kind": "email",
+  "value": "yesi.choi@example.org"
+ },
+ {
+  "file": "04_table_roster.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "김가상"
+ },
+ {
+  "file": "04_table_roster.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "이테스"
+ },
+ {
+  "file": "04_table_roster.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "윤모의"
+ },
+ {
+  "file": "04_table_roster.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "장연습"
+ },
+ {
+  "file": "04_table_roster.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "20240001"
+ },
+ {
+  "file": "04_table_roster.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "20240002"
+ },
+ {
+  "file": "04_table_roster.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "20240003"
+ },
+ {
+  "file": "04_table_roster.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "20240004"
+ },
+ {
+  "file": "05_table_contacts.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "202512345"
+ },
+ {
+  "file": "05_table_contacts.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "202512346"
+ },
+ {
+  "file": "05_table_contacts.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "202512347"
+ },
+ {
+  "file": "05_table_contacts.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "강허구"
+ },
+ {
+  "file": "05_table_contacts.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "임시험"
+ },
+ {
+  "file": "05_table_contacts.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "홍길순"
+ },
+ {
+  "file": "05_table_contacts.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "010-3333-4444"
+ },
+ {
+  "file": "05_table_contacts.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "010-5555-6666"
+ },
+ {
+  "file": "05_table_contacts.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "010-7777-8888"
+ },
+ {
+  "file": "06_prose_contact.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "김가상"
+ },
+ {
+  "file": "06_prose_contact.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "010-2222-3333"
+ },
+ {
+  "file": "06_prose_contact.pdf",
+  "page": 0,
+  "kind": "email",
+  "value": "kimga@example.com"
+ },
+ {
+  "file": "07_prose_spaced.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "010 1234 5678"
+ },
+ {
+  "file": "07_prose_spaced.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "031)765-4321"
+ },
+ {
+  "file": "08_prose_emails.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "이테스"
+ },
+ {
+  "file": "08_prose_emails.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "윤모의"
+ },
+ {
+  "file": "08_prose_emails.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "장연습"
+ },
+ {
+  "file": "08_prose_emails.pdf",
+  "page": 0,
+  "kind": "email",
+  "value": "tes.lee@example.com"
+ },
+ {
+  "file": "08_prose_emails.pdf",
+  "page": 0,
+  "kind": "email",
+  "value": "moui_yoon@example.net"
+ },
+ {
+  "file": "09_two_page_form_table.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "최예시"
+ },
+ {
+  "file": "09_two_page_form_table.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "20230777"
+ },
+ {
+  "file": "09_two_page_form_table.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "010-4321-8765"
+ },
+ {
+  "file": "09_two_page_form_table.pdf",
+  "page": 1,
+  "kind": "name",
+  "value": "정가명"
+ },
+ {
+  "file": "09_two_page_form_table.pdf",
+  "page": 1,
+  "kind": "name",
+  "value": "강허구"
+ },
+ {
+  "file": "09_two_page_form_table.pdf",
+  "page": 1,
+  "kind": "student_id",
+  "value": "20230778"
+ },
+ {
+  "file": "09_two_page_form_table.pdf",
+  "page": 1,
+  "kind": "student_id",
+  "value": "20230779"
+ },
+ {
+  "file": "10_two_page_prose_sign.pdf",
+  "page": 0,
+  "kind": "email",
+  "value": "sample.park@example.com"
+ },
+ {
+  "file": "10_two_page_prose_sign.pdf",
+  "page": 1,
+  "kind": "name",
+  "value": "박샘플"
+ },
+ {
+  "file": "10_two_page_prose_sign.pdf",
+  "page": 1,
+  "kind": "rrn",
+  "value": "010203-4123456"
+ },
+ {
+  "file": "12_form_two_emails.pdf",
+  "page": 0,
+  "kind": "name",
+  "value": "윤모의"
+ },
+ {
+  "file": "12_form_two_emails.pdf",
+  "page": 0,
+  "kind": "student_id",
+  "value": "2026000123"
+ },
+ {
+  "file": "12_form_two_emails.pdf",
+  "page": 0,
+  "kind": "rrn",
+  "value": "991231-2345678"
+ },
+ {
+  "file": "12_form_two_emails.pdf",
+  "page": 0,
+  "kind": "email",
+  "value": "moui@example.com"
+ },
+ {
+  "file": "12_form_two_emails.pdf",
+  "page": 0,
+  "kind": "email",
+  "value": "moui.sub@example.co.kr"
+ },
+ {
+  "file": "12_form_two_emails.pdf",
+  "page": 0,
+  "kind": "phone",
+  "value": "011-234-5678"
+ }
+]
