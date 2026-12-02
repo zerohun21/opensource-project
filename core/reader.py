@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +11,30 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
 from core.models import BBox, Page, Word
+
+log = logging.getLogger(__name__)
+OCR_DPI = 300
+
+
+@cache
+def ocr_available() -> bool:
+    """pytesseract와 tesseract(한국어 데이터 포함)가 있는지. 맥 개발 환경에는 없을 수 있다."""
+    try:
+        import pytesseract
+
+        return "kor" in pytesseract.get_languages(config="")
+    except Exception:
+        return False
+
+
+def ocr_image_page(image: np.ndarray, index: int, width: float, height: float, dpi: int = OCR_DPI) -> Page | None:
+    """페이지 이미지를 OCR한 Page. OCR을 쓸 수 없으면 None(경고만 남긴다 — 원문은 남기지 않는다)."""
+    if not ocr_available():
+        log.warning("tesseract(kor) 없음 — %d쪽 OCR 건너뜀", index + 1)
+        return None
+    from core.ocr import ocr_page
+
+    return ocr_page(image, index, width, height, dpi)
 
 
 def _page_words(page: pdfium.PdfPage, height: float) -> list[Word]:
@@ -43,7 +69,7 @@ def _page_words(page: pdfium.PdfPage, height: float) -> list[Word]:
 
 
 def read_pdf(path: Path) -> list[Page]:
-    """PDF 각 쪽의 단어·좌표를 읽는다. 글자 레이어가 없는 쪽은 source="ocr", words=[]로 둔다."""
+    """PDF 각 쪽의 단어·좌표를 읽는다. 글자 레이어가 없는 쪽은 source="ocr"로 두고 OCR로 words를 채운다(OCR 불가면 빈 채로)."""
     doc = pdfium.PdfDocument(str(path))
     try:
         pages: list[Page] = []
@@ -51,8 +77,12 @@ def read_pdf(path: Path) -> list[Page]:
             page = doc[index]
             width, height = page.get_size()
             words = _page_words(page, height)
-            pages.append(Page(index, width, height, words, "text" if words else "ocr"))
             page.close()
+            source = "text" if words else "ocr"
+            if not words:  # 글자 레이어 없음 = 스캔본. ponytail: 섞인 쪽(글자 조금 + 큰 이미지)은 아직 OCR 안 함
+                ocr = ocr_image_page(render_page(path, index, OCR_DPI), index, width, height)
+                words = ocr.words if ocr else []
+            pages.append(Page(index, width, height, words, source))
         return pages
     finally:
         doc.close()
