@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MaskMyInfo</title>
+  <style>
+    :root { --bg: #f4f4f5; --fg: #18181b; --panel: #fff; --line: #d4d4d8; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+    header { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+             padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+    header h1 { font-size: 18px; margin: 0 12px 0 0; }
+    button { font: inherit; padding: 6px 14px; cursor: pointer; }
+    button:disabled { cursor: default; opacity: .5; }
+    #status { font-size: 14px; color: #52525b; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; }
+    .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 4px;
+                           background: var(--c); vertical-align: -1px; }
+    main { padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .page { position: relative; box-shadow: 0 1px 4px rgba(0,0,0,.2); background: #fff; }
+    .page canvas { display: block; }
+    .overlay { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+    .box { position: absolute; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 25%, transparent);
+           cursor: pointer; box-sizing: border-box; }
+    .box.off { border-style: dashed; background: transparent; opacity: .55; }
+    .box.drawing { border-style: dotted; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MaskMyInfo</h1>
+    <input id="file" type="file" accept="application/pdf">
+    <button id="mask" disabled>가리기</button>
+    <span id="status">PDF를 고르면 개인정보 후보를 찾아 보여 줍니다.</span>
+    <div class="legend" id="legend"></div>
+  </header>
+  <main id="pages"></main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

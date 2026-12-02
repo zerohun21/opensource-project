@@ -1,0 +1,59 @@
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app.main as main
+
+SAMPLE = Path(__file__).parent.parent / "samples" / "sample_fake.pdf"
+
+
+@pytest.fixture
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    monkeypatch.setattr(main, "OUTPUTS", tmp_path)
+    return TestClient(main.app)
+
+
+def _upload(client: TestClient) -> dict:
+    res = client.post("/api/docs", content=SAMPLE.read_bytes())
+    assert res.status_code == 200
+    return res.json()
+
+
+def test_upload_returns_candidates_without_raw_text(client: TestClient) -> None:
+    res = client.post("/api/docs", content=SAMPLE.read_bytes())
+    assert res.status_code == 200
+    assert "010-1234-5678" not in res.text and "홍길동" not in res.text
+    body = res.json()
+    assert {"rrn", "phone", "email", "name", "student_id"} <= {c["kind"] for c in body["candidates"]}
+    assert body["pages"][0]["index"] == 0
+
+
+def test_rejects_non_pdf(client: TestClient) -> None:
+    assert client.post("/api/docs", content=b"hello").status_code == 400
+    assert client.post("/api/docs", content=b"%PDF-broken").status_code == 400
+
+
+def test_get_pdf(client: TestClient) -> None:
+    doc = _upload(client)
+    res = client.get(f"/api/docs/{doc['id']}/pdf")
+    assert res.status_code == 200
+    assert res.content == SAMPLE.read_bytes()
+    assert client.get("/api/docs/../etc/pdf").status_code == 404
+    assert client.get("/api/docs/not-a-uuid/pdf").status_code == 404
+
+
+def test_static_index(client: TestClient) -> None:
+    assert "app.js" in client.get("/").text
+    assert client.get("/pdfjs/pdf.min.mjs").headers["content-type"].startswith("text/javascript")
+
+
+def test_mask(client: TestClient) -> None:
+    masker = pytest.importorskip("core.masker")
+    if not hasattr(masker, "mask_pdf"):
+        pytest.skip("core.masker.mask_pdf 아직 없음")
+    doc = _upload(client)
+    targets = [{"page": c["page"], "kind": c["kind"], "bbox": c["bbox"]} for c in doc["candidates"]]
+    res = client.post(f"/api/docs/{doc['id']}/mask", json={"targets": targets})
+    assert res.status_code == 200
+    assert res.content.startswith(b"%PDF-")
