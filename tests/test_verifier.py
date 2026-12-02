@@ -38,3 +38,11 @@ def test_declined_residual_not_failure() -> None:
     res = verify(SAMPLE, [], declined=phone)
     assert len(res.declined_residual) == 1
     assert all(c.kind != Kind.PHONE for c in res.residual)
+
+
+def test_status_three_levels() -> None:
+    from core.verifier import VerifyResult
+
+    assert VerifyResult(targets=[]).status == "pass"
+    assert VerifyResult(targets=[], unchecked_pages=[0]).status == "partial"  # 문제는 없지만 OCR 못 함
+    assert VerifyResult(targets=[], unchecked_pages=[0], metadata=["/Author"]).status == "fail"

@@ -32,6 +32,13 @@ class VerifyResult:
     def ok(self) -> bool:
         return not (self.leaked_in_target or self.residual or self.metadata or self.annot_pages or self.embedded_files)
 
+    @property
+    def status(self) -> str:
+        """"fail" | "partial"(문제는 없지만 OCR 재검증을 못 한 쪽이 있음) | "pass"."""
+        if not self.ok:
+            return "fail"
+        return "partial" if self.unchecked_pages else "pass"
+
 
 def _same(a: Candidate, b: Candidate) -> bool:
     return a.page == b.page and a.kind == b.kind and a.bbox.intersects(b.bbox)

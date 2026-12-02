@@ -150,7 +150,7 @@ $mask.addEventListener("click", async () => {
     $mask.disabled = false;
     return;
   }
-  const passed = res.headers.get("X-Verify") === "pass";
+  const verdict = res.headers.get("X-Verify"); // pass | partial | fail
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = url;
@@ -158,8 +158,8 @@ $mask.addEventListener("click", async () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-  $verify.textContent = `재검증: ${passed ? "통과" : "실패"}`;
-  $verify.className = `badge ${passed ? "pass" : "fail"}`;
+  $verify.textContent = `재검증: ${{ pass: "통과", partial: "일부 미검사" }[verdict] ?? "실패"}`;
+  $verify.className = `badge ${verdict === "pass" || verdict === "partial" ? verdict : "fail"}`;
   $verify.hidden = false;
   $report.href = `api/docs/${docId}/report`;
   $report.hidden = false;
