@@ -28,3 +28,10 @@ def test_report_fail_has_no_raw_pii(tmp_path: Path) -> None:
 def test_report_pass(tmp_path: Path) -> None:
     res = verify(clean_pdf(tmp_path / "clean.pdf"), [])
     assert "통과" in text_of(make_report(res, "clean.pdf", tmp_path / "r.pdf"))
+
+
+def test_report_partial(tmp_path: Path) -> None:
+    from core.verifier import VerifyResult
+
+    text = text_of(make_report(VerifyResult(targets=[], unchecked_pages=[0, 2]), "x.pdf", tmp_path / "r.pdf"))
+    assert "통과(일부 미검사)" in text and "이미지 OCR 재검증 못 함(2쪽) — Tesseract 필요" in text

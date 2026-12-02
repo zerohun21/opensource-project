@@ -16,6 +16,7 @@ from core.verifier import VerifyResult
 
 FONT = "NotoSansKR"
 FONT_PATH = Path(__file__).parent.parent / "fonts" / "NotoSansKR-Variable.ttf"
+RESULT_KO = {"pass": "통과", "partial": "통과(일부 미검사)", "fail": "실패"}
 KIND_KO = {
     Kind.NAME: "이름", Kind.STUDENT_ID: "학번", Kind.RRN: "주민등록번호", Kind.PHONE: "전화번호",
     Kind.EMAIL: "이메일", Kind.FACE: "얼굴", Kind.MANUAL: "직접 지정",
@@ -26,7 +27,7 @@ def _lines(r: VerifyResult, doc_name: str) -> list[tuple[int, str]]:
     """(글자 크기, 줄) 목록."""
     out = [(18, "개인정보 가리기 결과 보고서"), (11, f"문서: {doc_name}"),
            (11, f"생성 시각: {datetime.now():%Y-%m-%d %H:%M:%S}"), (11, ""),
-           (16, f"결과: {'통과' if r.ok else '실패'}"), (11, ""), (13, "종류별 가린 개수")]
+           (16, f"결과: {RESULT_KO[r.status]}"), (11, ""), (13, "종류별 가린 개수")]
     counts = Counter(t.kind for t in r.targets)
     out += [(11, f"  {KIND_KO[k]}: {counts[k]}개") for k in Kind if counts[k]] or [(11, "  없음")]
     out += [(11, ""), (13, "재검증")]
@@ -40,7 +41,7 @@ def _lines(r: VerifyResult, doc_name: str) -> list[tuple[int, str]]:
     out.append((11, f"  주석: {'남음 (' + ', '.join(str(i + 1) for i in r.annot_pages) + '쪽)' if r.annot_pages else '없음'}"))
     out.append((11, f"  첨부 파일: {'남음' if r.embedded_files else '없음'}"))
     if r.unchecked_pages:
-        out.append((11, f"  미검사(OCR 필요): {', '.join(str(i + 1) for i in r.unchecked_pages)}쪽"))
+        out.append((11, f"  이미지 OCR 재검증 못 함({len(r.unchecked_pages)}쪽) — Tesseract 필요"))
     out += [(11, ""), (9, "탐지 결과는 후보이며, 최종 판단은 사용자 확인을 거칩니다.")]
     return out
 

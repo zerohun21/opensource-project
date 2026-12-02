@@ -4,8 +4,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main
+from core.reader import ocr_available
 
 SAMPLE = Path(__file__).parent.parent / "samples" / "sample_fake.pdf"
+# tesseract가 있으면 쪽 이미지까지 검사해 pass, 없으면 일부 미검사(partial)
+EXPECTED_OK = "pass" if ocr_available() else "partial"
 
 
 @pytest.fixture
@@ -58,7 +61,7 @@ def test_mask(client: TestClient) -> None:
     res = client.post(f"/api/docs/{doc['id']}/mask", json={"targets": targets})
     assert res.status_code == 200
     assert res.content.startswith(b"%PDF-")
-    assert res.headers["X-Verify"] == "pass"
+    assert res.headers["X-Verify"] == EXPECTED_OK
     assert not (main.OUTPUTS / doc["id"] / "source.pdf").exists()  # 원본은 가리기 직후 삭제
     assert client.get(f"/api/docs/{doc['id']}/pdf").status_code == 404
 
@@ -91,7 +94,7 @@ def test_mask_with_declined_candidate(client: TestClient) -> None:
     off = next(c for c in cands if c["kind"] == "name")  # 사용자가 '개인정보 아님'으로 끈 후보
     targets = [c for c in cands if c is not off]
     res = client.post(f"/api/docs/{doc['id']}/mask", json={"targets": targets, "declined": [off]})
-    assert res.headers["X-Verify"] == "pass"
+    assert res.headers["X-Verify"] == EXPECTED_OK
 
     rep = client.get(f"/api/docs/{doc['id']}/report").content
     pdf = pdfium.PdfDocument(rep)

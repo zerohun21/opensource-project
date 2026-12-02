@@ -147,7 +147,7 @@ def mask(doc_id: str, req: MaskRequest) -> FileResponse:
     src.unlink()  # 원본(개인정보 포함)은 더 쓸 일이 없다
     return FileResponse(
         dst, media_type="application/pdf", filename="masked.pdf",
-        headers={"X-Verify": "pass" if result.ok else "fail"},
+        headers={"X-Verify": result.status},
     )
 
 
