@@ -2,7 +2,7 @@
 
 실행(저장소 루트에서): python -m scripts.evaluate
 보류 세트: python -m scripts.evaluate samples/holdout [samples/private/holdout] → "보류 세트 결과" 표를 화면에 출력
-(글자 레이어 없는 쪽은 core.ocr로 읽고, 모든 쪽에서 core.detect.faces로 얼굴을 찾는다.)
+(앱과 같은 경로: read_pdf가 스캔 쪽을 OCR로 채우고, detect_all이 글자 탐지에 얼굴 탐지를 더한다.)
 """
 
 from __future__ import annotations
@@ -20,11 +20,9 @@ from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 
-from core.detect import detect_text
-from core.detect.faces import detect_faces
+from core.detect import detect_all, detect_text
 from core.masker import mask_pdf
 from core.models import BBox, Candidate, Kind, Page
-from core.ocr import ocr_page
 from core.reader import read_pdf, render_page
 from core.verifier import verify
 
@@ -33,7 +31,7 @@ EVAL_DIR = ROOT / "samples" / "eval"
 SAMPLE = ROOT / "samples" / "sample_fake.pdf"
 DOC = ROOT / "docs" / "evaluation.md"
 HOLDOUT_MARK = "## 보류 세트 결과"  # 이 절부터 끝까지는 ⑩a 재실행 때 보존한다
-DPI = 300
+EXACT_COVER = 0.9  # 정답 폭의 90% 이상을 같은 종류 후보가 덮어야 "정확 일치"(성 한 글자만 남아도 실패)
 TEXT_KINDS = [Kind.NAME, Kind.STUDENT_ID, Kind.RRN, Kind.PHONE, Kind.EMAIL]
 KIND_KO = {Kind.NAME: "이름", Kind.STUDENT_ID: "학번", Kind.RRN: "주민등록번호", Kind.PHONE: "전화번호", Kind.EMAIL: "이메일",
            Kind.FACE: "얼굴"}
@@ -59,11 +57,16 @@ class EvalResult:
     sizes_kb: list[float] = field(default_factory=list)  # (원본, 결과) 평균용 결과 크기
     scan_truth: Counter = field(default_factory=Counter)  # 스캔(OCR) 쪽 정답 수
     scan_tp: Counter = field(default_factory=Counter)
+    exact_truth: Counter = field(default_factory=Counter)  # 정답 폭을 거의 다 덮은(정확 일치) 정답 수
+    scan_exact: Counter = field(default_factory=Counter)
     misses: list[tuple[str, int, Kind]] = field(default_factory=list)  # 놓친 정답 (파일, 쪽, 종류)
     false_pos: list[tuple[str, int, Kind]] = field(default_factory=list)  # 틀린 후보
 
     def recall(self, k: Kind) -> float | None:
         return self.tp_truth[k] / self.n_truth[k] if self.n_truth[k] else None
+
+    def exact(self, k: Kind) -> float | None:
+        return self.exact_truth[k] / self.n_truth[k] if self.n_truth[k] and k != Kind.FACE else None
 
     def precision(self, k: Kind) -> float | None:
         return self.tp_cand[k] / self.n_cand[k] if self.n_cand[k] else None
@@ -88,13 +91,20 @@ def _truth_boxes(file: str, pages: list[Page], entries: list[dict]) -> list[Trut
 
 
 def _read(pdf: Path) -> tuple[list[Page], list[Candidate]]:
-    """앱과 같은 읽기에 OCR(글자 레이어 없는 쪽)과 얼굴 탐지를 더한 쪽·후보."""
-    pages, faces = [], []
-    for p in read_pdf(pdf):
-        img = render_page(pdf, p.index, DPI)
-        pages.append(ocr_page(img, p.index, p.width, p.height, DPI) if p.source == "ocr" else p)
-        faces += detect_faces(img, p.index, DPI)
-    return pages, detect_text(pages) + faces
+    """앱과 같은 읽기·탐지 경로."""
+    pages = read_pdf(pdf)
+    return pages, detect_all(pdf, pages)
+
+
+def _covered(t: Truth, cands: list[Candidate]) -> bool:
+    """같은 종류 후보들이 정답 상자 폭의 EXACT_COVER 이상을 덮는지(부분 검출 = 부분 유출 구분)."""
+    spans = sorted((max(c.bbox.x0, t.box.x0), min(c.bbox.x1, t.box.x1)) for c in cands
+                   if c.kind == t.kind and c.page == t.page and c.bbox.intersects(t.box))
+    covered, end = 0.0, t.box.x0
+    for a, b in spans:
+        covered += max(0.0, b - max(a, end))
+        end = max(end, b)
+    return covered >= EXACT_COVER * (t.box.x1 - t.box.x0)
 
 
 def evaluate(*eval_dirs: Path, res: EvalResult | None = None) -> EvalResult:
@@ -113,11 +123,15 @@ def _evaluate_dir(eval_dir: Path, res: EvalResult) -> None:
             truths = _truth_boxes(pdf.name, pages, mine)
             for t in truths:
                 hit = any(c.kind == t.kind and c.page == t.page and c.bbox.intersects(t.box) for c in cands)
+                # 얼굴 정답 상자는 사진 전체라 폭 기준이 맞지 않는다 → 정확 일치에서 뺀다
+                exact = hit and t.kind != Kind.FACE and _covered(t, cands)
                 res.n_truth[t.kind] += 1
                 res.tp_truth[t.kind] += hit
+                res.exact_truth[t.kind] += exact
                 if pages[t.page].source == "ocr":
                     res.scan_truth[t.kind] += 1
                     res.scan_tp[t.kind] += hit
+                    res.scan_exact[t.kind] += exact
                 if not hit:
                     res.misses.append((pdf.name, t.page, t.kind))
             for c in cands:
@@ -191,19 +205,20 @@ def to_markdown(r: EvalResult, cmp: list[tuple[str, int, float, bool]]) -> str:
         "",
         "`python samples/make_eval_set.py` 로 세트를 만들고 `python -m scripts.evaluate` 로 이 문서를 다시 쓴다.",
         f"세트: `samples/eval/` 가상 문서 {r.docs}개(신청서형·표형·문장형·2쪽·함정 전용), 정답 `samples/eval/truth.json`.",
-        "판정: 후보 상자가 같은 종류 정답 값의 글자 상자와 겹치면 맞음.",
+        "판정: 후보 상자가 같은 종류 정답 값의 글자 상자와 겹치면 맞음. 정확 일치는 정답 폭의 90% 이상을 덮을 때만.",
         "",
         "## 종류별 탐지율",
         "",
-        "| 종류 | 정답 | 찾은 정답 | 재현율 | 후보 | 맞은 후보 | 정밀도 |",
-        "|---|---|---|---|---|---|---|",
+        "| 종류 | 정답 | 찾은 정답 | 재현율 | 정확 일치율 | 후보 | 맞은 후보 | 정밀도 |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for k in TEXT_KINDS:
-        lines.append(f"| {KIND_KO[k]} | {r.n_truth[k]} | {r.tp_truth[k]} | {_pct(r.recall(k))} "
+        lines.append(f"| {KIND_KO[k]} | {r.n_truth[k]} | {r.tp_truth[k]} | {_pct(r.recall(k))} | {_pct(r.exact(k))} "
                      f"| {r.n_cand[k]} | {r.tp_cand[k]} | {_pct(r.precision(k))} |")
-    nt, tt = sum(r.n_truth.values()), sum(r.tp_truth.values())
+    nt, tt, te = sum(r.n_truth.values()), sum(r.tp_truth.values()), sum(r.exact_truth.values())
     nc, tc = sum(r.n_cand.values()), sum(r.tp_cand.values())
-    lines.append(f"| **전체** | {nt} | {tt} | {_pct(tt / nt if nt else None)} | {nc} | {tc} | {_pct(tc / nc if nc else None)} |")
+    lines.append(f"| **전체** | {nt} | {tt} | {_pct(tt / nt if nt else None)} | {_pct(te / nt if nt else None)} "
+                 f"| {nc} | {tc} | {_pct(tc / nc if nc else None)} |")
     avg = sum(r.sizes_kb) / len(r.sizes_kb) if r.sizes_kb else 0.0
     lines += [
         "",
@@ -238,8 +253,8 @@ def holdout_markdown(dev: EvalResult, hold: EvalResult) -> str:
     """개발 세트와 보류 세트를 나란히 놓은 표 + 놓친 정답·틀린 후보 목록(파일·쪽·종류만, 값은 안 씀)."""
     kinds = TEXT_KINDS + ([Kind.FACE] if hold.n_truth[Kind.FACE] or hold.n_cand[Kind.FACE] else [])
     lines = [
-        "| 종류 | 개발 재현율 | 보류 재현율 | 보류: 글자 PDF | 보류: 스캔본 | 개발 정밀도 | 보류 정밀도 |",
-        "|---|---|---|---|---|---|---|",
+        "| 종류 | 개발 재현율 | 보류 재현율 | 보류: 글자 PDF | 보류: 스캔본 | 보류 정확 일치(스캔본) | 개발 정밀도 | 보류 정밀도 |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for k in kinds:
         text_n = hold.n_truth[k] - hold.scan_truth[k]
@@ -247,12 +262,16 @@ def holdout_markdown(dev: EvalResult, hold: EvalResult) -> str:
         lines.append(
             f"| {KIND_KO[k]} | {_pct(dev.recall(k))} | {_pct(hold.recall(k))} ({hold.tp_truth[k]}/{hold.n_truth[k]}) "
             f"| {text_tp}/{text_n} | {hold.scan_tp[k]}/{hold.scan_truth[k]} "
-            f"| {_pct(dev.precision(k))} | {_pct(hold.precision(k))} ({hold.tp_cand[k]}/{hold.n_cand[k]}) |")
+            + ("| - " if k == Kind.FACE else
+               f"| {_pct(hold.exact(k))} ({hold.exact_truth[k]}/{hold.n_truth[k]}, 스캔 {hold.scan_exact[k]}/{hold.scan_truth[k]}) ")
+            + f"| {_pct(dev.precision(k))} | {_pct(hold.precision(k))} ({hold.tp_cand[k]}/{hold.n_cand[k]}) |")
     nt, tt = sum(hold.n_truth.values()), sum(hold.tp_truth.values())
+    te, se = sum(hold.exact_truth.values()), sum(hold.scan_exact.values())
+    sn, ne = sum(hold.scan_truth.values()) - hold.scan_truth[Kind.FACE], nt - hold.n_truth[Kind.FACE]
     nc, tc = sum(hold.n_cand.values()), sum(hold.tp_cand.values())
     lines += [
         f"| **전체** | {_pct(sum(dev.tp_truth.values()) / max(sum(dev.n_truth.values()), 1))} "
-        f"| {_pct(tt / nt if nt else None)} ({tt}/{nt}) | | "
+        f"| {_pct(tt / nt if nt else None)} ({tt}/{nt}) | | | {_pct(te / ne if ne else None)} ({te}/{ne}, 스캔 {se}/{sn}) "
         f"| {_pct(sum(dev.tp_cand.values()) / max(sum(dev.n_cand.values()), 1))} | {_pct(tc / nc if nc else None)} ({tc}/{nc}) |",
         "",
         f"보류 세트 문서 {hold.docs}개 · 재검증 통과 {hold.verify_ok}/{hold.docs} · 가린 뒤 남은 정답 값 {hold.truth_left}건",
