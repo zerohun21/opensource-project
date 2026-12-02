@@ -15,12 +15,13 @@ import numpy as np
 import pypdfium2 as pdfium
 import pytesseract
 
+from core.ocr import binarize, rotate, skew_angle
 from samples.make_sample import LINES
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLE = ROOT / "samples" / "sample_fake.pdf"
 MODEL = ROOT / "models" / "face_detection_yunet_2023mar.onnx"
-FACE_IMG = ROOT / "samples" / "private" / "astronaut.png"
+FACE_IMG = ROOT / "samples" / "private" / "faces" / "astronaut.png"
 PII = {"이름": "홍길동", "학번": "20261234", "주민번호": "900101-1234567", "전화": "010-1234-5678",
        "이메일": "gildong.hong@example.com"}
 
@@ -29,31 +30,6 @@ def render(dpi: int) -> np.ndarray:
     """샘플 1쪽을 BGR 이미지로."""
     pil = pdfium.PdfDocument(str(SAMPLE))[0].render(scale=dpi / 72).to_pil()
     return cv2.cvtColor(np.array(pil.convert("RGB")), cv2.COLOR_RGB2BGR)
-
-
-def binarize(bgr: np.ndarray) -> np.ndarray:
-    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    return cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
-
-
-def rotate(img: np.ndarray, deg: float) -> np.ndarray:
-    """중심 기준 반시계 deg도 회전, 빈 곳은 흰색."""
-    h, w = img.shape[:2]
-    m = cv2.getRotationMatrix2D((w / 2, h / 2), deg, 1.0)
-    return cv2.warpAffine(img, m, (w, h), flags=cv2.INTER_LINEAR, borderValue=(255, 255, 255))
-
-
-def skew_angle(binary: np.ndarray) -> float:
-    """잉크 픽셀을 감싸는 최소 회전 사각형으로 기울기(도) 추정. rotate(img, -angle)로 바로 세운다."""
-    ys, xs = np.where(binary < 128)
-    if len(xs) == 0:
-        return 0.0
-    (_, _), (w, h), a = cv2.minAreaRect(np.column_stack([xs, ys]).astype(np.float32))
-    if w < h:  # 긴 변 기준으로 맞춘다
-        a -= 90
-    if a < -45:
-        a += 90
-    return -a  # 이미지 y가 아래로 커서 부호 반전
 
 
 def deskew(binary: np.ndarray) -> tuple[np.ndarray, float]:
