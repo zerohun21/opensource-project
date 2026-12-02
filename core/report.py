@@ -34,6 +34,8 @@ def _lines(r: VerifyResult, doc_name: str) -> list[tuple[int, str]]:
     out.append((11, f"  다시 탐지된 후보: {len(r.residual)}건"))
     for (k, p), n in sorted(Counter((c.kind, c.page) for c in r.residual).items()):
         out.append((11, f"    - {KIND_KO[k]} · {p + 1}쪽: {n}건"))
+    if r.declined:
+        out.append((11, f"  사용자가 제외한 후보: {len(r.declined)}건 (그 자리 재탐지 {len(r.declined_residual)}건은 판정에서 제외)"))
     out.append((11, f"  메타데이터: {'남음 (' + ', '.join(r.metadata) + ')' if r.metadata else '없음'}"))
     out.append((11, f"  주석: {'남음 (' + ', '.join(str(i + 1) for i in r.annot_pages) + '쪽)' if r.annot_pages else '없음'}"))
     out.append((11, f"  첨부 파일: {'남음' if r.embedded_files else '없음'}"))

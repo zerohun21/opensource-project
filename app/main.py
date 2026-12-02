@@ -122,6 +122,7 @@ class Target(BaseModel):
 
 class MaskRequest(BaseModel):
     targets: list[Target]
+    declined: list[Target] = []  # 사용자가 끈 후보 — 재검증 판정에서 뺀다
 
 
 @app.post("/api/docs/{doc_id}/mask")
@@ -134,13 +135,14 @@ def mask(doc_id: str, req: MaskRequest) -> FileResponse:
     pages = read_pdf(src)
     try:
         targets = [Candidate(t.page, t.kind, BBox(**t.bbox), source="user") for t in req.targets]
+        declined = [Candidate(t.page, t.kind, BBox(**t.bbox), source="declined") for t in req.declined]
     except TypeError:
         raise HTTPException(422, "bbox는 x0, y0, x1, y1 이 필요합니다") from None
     if any(not 0 <= t.page < len(pages) for t in targets):
         raise HTTPException(422, "없는 쪽 번호입니다")
     dst = d / "masked.pdf"
     mask_pdf(src, pages, targets, dst)
-    result = verify(dst, targets)
+    result = verify(dst, targets, declined)
     make_report(result, f"업로드 문서 {doc_id[:8]}", d / "report.pdf")
     src.unlink()  # 원본(개인정보 포함)은 더 쓸 일이 없다
     return FileResponse(

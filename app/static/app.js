@@ -139,9 +139,11 @@ $file.addEventListener("change", async () => {
 $mask.addEventListener("click", async () => {
   $mask.disabled = true;
   $status.textContent = "가리는 중…";
-  const targets = boxes.filter((b) => b.on).map(({ page, kind, bbox }) => ({ page, kind, bbox }));
+  const pick = ({ page, kind, bbox }) => ({ page, kind, bbox });
+  const targets = boxes.filter((b) => b.on).map(pick);
+  const declined = boxes.filter((b) => !b.on).map(pick); // 사용자가 끈 후보: 재검증 실패로 보지 않음
   const res = await fetch(`api/docs/${docId}/mask`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targets }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targets, declined }),
   });
   if (!res.ok) {
     $status.textContent = `가리기 실패: ${res.status}`;
