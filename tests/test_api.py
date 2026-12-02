@@ -32,6 +32,7 @@ def test_upload_returns_candidates_without_raw_text(client: TestClient) -> None:
 def test_rejects_non_pdf(client: TestClient) -> None:
     assert client.post("/api/docs", content=b"hello").status_code == 400
     assert client.post("/api/docs", content=b"%PDF-broken").status_code == 400
+    assert list(main.OUTPUTS.iterdir()) == []  # 실패한 업로드는 폴더째 지운다
 
 
 def test_get_pdf(client: TestClient) -> None:
@@ -57,3 +58,25 @@ def test_mask(client: TestClient) -> None:
     res = client.post(f"/api/docs/{doc['id']}/mask", json={"targets": targets})
     assert res.status_code == 200
     assert res.content.startswith(b"%PDF-")
+    assert res.headers["X-Verify"] == "pass"
+    assert not (main.OUTPUTS / doc["id"] / "source.pdf").exists()  # 원본은 가리기 직후 삭제
+    assert client.get(f"/api/docs/{doc['id']}/pdf").status_code == 404
+
+    rep = client.get(f"/api/docs/{doc['id']}/report")
+    assert rep.status_code == 200
+    assert rep.content.startswith(b"%PDF")
+
+
+def test_expired_docs_are_purged(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    doc = _upload(client)
+    monkeypatch.setattr(main, "TTL_SECONDS", 0)
+    assert client.get(f"/api/docs/{doc['id']}/pdf").status_code == 404
+    assert list(main.OUTPUTS.iterdir()) == []
+
+
+def test_startup_clears_outputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(main, "OUTPUTS", tmp_path)
+    (tmp_path / "leftover").mkdir()
+    (tmp_path / "leftover" / "source.pdf").write_bytes(b"%PDF-")
+    with TestClient(main.app):
+        assert list(tmp_path.iterdir()) == []

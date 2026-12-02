@@ -24,6 +24,10 @@
            cursor: pointer; box-sizing: border-box; }
     .box.off { border-style: dashed; background: transparent; opacity: .55; }
     .box.drawing { border-style: dotted; pointer-events: none; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; }
+    .badge.pass { background: #059669; }
+    .badge.fail { background: #dc2626; }
+    #report { font-size: 14px; }
   </style>
 </head>
 <body>
@@ -31,6 +35,8 @@
     <h1>MaskMyInfo</h1>
     <input id="file" type="file" accept="application/pdf">
     <button id="mask" disabled>가리기</button>
+    <span id="verify" class="badge" hidden></span>
+    <a id="report" hidden download="report.pdf">보고서 다운로드</a>
     <span id="status">PDF를 고르면 개인정보 후보를 찾아 보여 줍니다.</span>
     <div class="legend" id="legend"></div>
   </header>

@@ -18,6 +18,8 @@ const $file = document.getElementById("file");
 const $mask = document.getElementById("mask");
 const $status = document.getElementById("status");
 const $pages = document.getElementById("pages");
+const $verify = document.getElementById("verify");
+const $report = document.getElementById("report");
 
 document.getElementById("legend").innerHTML = Object.keys(COLORS)
   .map((k) => `<span style="--c:${COLORS[k]}">${LABELS[k]}</span>`).join("");
@@ -90,6 +92,8 @@ $file.addEventListener("change", async () => {
   if (!file) return;
   docId = null;
   boxes = [];
+  $verify.hidden = true;
+  $report.hidden = true;
   $pages.innerHTML = "";
   $mask.disabled = true;
   $status.textContent = "개인정보 후보를 찾는 중…";
@@ -144,11 +148,20 @@ $mask.addEventListener("click", async () => {
     $mask.disabled = false;
     return;
   }
+  const passed = res.headers.get("X-Verify") === "pass";
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = url;
   a.download = "masked.pdf";
   a.click();
-  URL.revokeObjectURL(url);
-  updateStatus();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  $verify.textContent = `재검증: ${passed ? "통과" : "실패"}`;
+  $verify.className = `badge ${passed ? "pass" : "fail"}`;
+  $verify.hidden = false;
+  $report.href = `api/docs/${docId}/report`;
+  $report.hidden = false;
+  docId = null; // 상자를 다시 눌러도 가리기 버튼이 켜지지 않게
+  // 서버가 원본을 지웠으므로 다시 가리려면 새로 올려야 한다.
+  $status.textContent = "가리기 완료 — 결과·보고서는 30분 뒤 서버에서 지워집니다. 다시 하려면 PDF를 새로 고르세요.";
 });
