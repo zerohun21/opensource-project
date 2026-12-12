@@ -1,5 +1,15 @@
 services:
   app:
     build: .
+    image: maskmyinfo:latest
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${PORT:-8000}:8000"  # 내 컴퓨터에서만 접속. 포트 변경: PORT=8010 docker compose up
+    # 결과 PDF는 메모리(tmpfs)에만: 컨테이너가 꺼지면 개인정보 산출물이 디스크에 남지 않는다
+    tmpfs:
+      - /app/outputs:size=512m,mode=1777
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
