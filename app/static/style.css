@@ -56,6 +56,9 @@ button, input { font: inherit; color: inherit; }
 .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
 .btn.lg { height: 48px; padding: 0 24px; font-size: 15px; }
 .btn.block { width: 100%; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover { background: var(--surface-2); }
+.btn.sm { height: 32px; padding: 0 8px; gap: 4px; font-size: 13px; }
 .icon-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--r-sm);
             background: transparent; cursor: pointer; color: var(--text); transition: background var(--t); }
 .icon-btn:hover:not(:disabled) { background: var(--surface-2); }
@@ -65,7 +68,9 @@ button, input { font: inherit; color: inherit; }
 /* 상단 바 */
 .topbar { height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--surface);
           border-bottom: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
+.brand { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; margin-left: -4px; border: 0; border-radius: var(--r-sm);
+         background: none; cursor: pointer; font-weight: 700; font-size: 16px; transition: background var(--t); }
+.brand:hover { background: var(--surface-2); }
 .brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--accent); color: var(--on-accent); }
 .local-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px;
                background: var(--pass-soft); color: var(--pass); font-size: 12px; font-weight: 600; }
@@ -116,6 +121,8 @@ main { height: calc(100% - 56px); overflow: hidden; }
 .viewer-col { display: flex; flex-direction: column; min-width: 0; background: var(--canvas-bg); }
 .toolbar { height: 48px; flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px;
            background: var(--surface); border-bottom: 1px solid var(--line); }
+.toolbar .grow { flex: 1; }
+.toolbar-balance { width: 96px; flex: none; } /* 왼쪽 '처음으로' 버튼과 폭을 맞춰 가운데 도구를 정말 가운데에 둔다 */
 .toolbar .sep { width: 1px; height: 24px; background: var(--line); margin: 0 8px; }
 .toolbar .readout { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
 .viewer { position: relative; flex: 1; overflow: auto; padding: 24px; } /* 쪽 offsetTop 기준 */
@@ -191,6 +198,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .stat span { color: var(--muted); font-size: 12px; }
 .result .note { color: var(--muted); font-size: 12px; margin: 0; }
 .result .again { align-self: center; }
+.result .back { align-self: flex-start; margin: -8px 0 0 -8px; }
 
 /* 전체 화면 드롭 오버레이 */
 .drop-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 32px;
@@ -222,6 +230,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 @media (max-width: 900px) {
   .review { grid-template-columns: minmax(0, 1fr) 280px; }
   .thumbs { display: none; }
+  .toolbar-balance { display: none; }
   .done { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .done .result { order: -1; border-left: 0; border-bottom: 1px solid var(--line); }
 }

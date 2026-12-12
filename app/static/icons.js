@@ -7,6 +7,7 @@ const P = {
   upload: '<path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   prev: '<path d="m15 18-6-6 6-6"/>',
+  back: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
   next: '<path d="m9 18 6-6-6-6"/>',
   minus: '<path d="M5 12h14"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
