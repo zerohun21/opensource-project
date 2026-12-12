@@ -22,3 +22,47 @@ MaskMyInfo는 아래 오픈소스를 사용한다. (초안 — 의존성 확정 
 
 ## FFmpeg (OpenCV 포함 구성요소)
 `opencv-python-headless` 패키지에는 FFmpeg이 포함되어 있으며, FFmpeg은 **LGPL-2.1** 라이선스를 따른다. MaskMyInfo는 FFmpeg을 수정하지 않고 **원본 그대로 동적 링크로 사용**한다.
+
+## Python 패키지 전체 목록 (pip-licenses 자동 생성)
+
+| Name                   | Version    | License                                            |
+|------------------------|------------|----------------------------------------------------|
+| opencv-python-headless | 5.0.0.93   | Apache Software License                            |
+| pytesseract            | 0.3.13     | Apache Software License                            |
+| uvloop                 | 0.23.0     | Apache Software License; MIT License               |
+| kiwipiepy              | 0.24.1     | Apache-2.0                                         |
+| kiwipiepy_model        | 0.24.0     | Apache-2.0                                         |
+| opentelemetry-api      | 1.45.2     | Apache-2.0                                         |
+| packaging              | 26.3       | Apache-2.0 OR BSD-2-Clause                         |
+| httpx                  | 0.28.1     | BSD License                                        |
+| reportlab              | 5.1.0      | BSD License                                        |
+| Pygments               | 2.21.0     | BSD-2-Clause                                       |
+| click                  | 8.5.1      | BSD-3-Clause                                       |
+| httpcore               | 1.0.9      | BSD-3-Clause                                       |
+| idna                   | 3.20       | BSD-3-Clause                                       |
+| pypdf                  | 7.0.1      | BSD-3-Clause                                       |
+| python-dotenv          | 1.2.4      | BSD-3-Clause                                       |
+| starlette              | 1.10.0     | BSD-3-Clause                                       |
+| uvicorn                | 0.54.0     | BSD-3-Clause                                       |
+| websockets             | 17.4       | BSD-3-Clause                                       |
+| numpy                  | 2.5.4      | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| pypdfium2              | 5.15.2     | BSD-3-Clause, Apache-2.0, dependency licenses      |
+| annotated-doc          | 0.0.6      | MIT                                                |
+| annotated-types        | 0.8.0      | MIT                                                |
+| anyio                  | 4.16.0     | MIT                                                |
+| charset-normalizer     | 3.5.2      | MIT                                                |
+| fastapi                | 0.162.5    | MIT                                                |
+| httptools              | 0.9.0      | MIT                                                |
+| iniconfig              | 2.3.1      | MIT                                                |
+| pydantic               | 2.14.3     | MIT                                                |
+| pydantic_core          | 2.50.4     | MIT                                                |
+| pytest                 | 9.2.0      | MIT                                                |
+| typing-inspection      | 0.4.5      | MIT                                                |
+| PyYAML                 | 6.0.3      | MIT License                                        |
+| h11                    | 0.16.0     | MIT License                                        |
+| pluggy                 | 1.7.0      | MIT License                                        |
+| watchfiles             | 1.3.0      | MIT License                                        |
+| pillow                 | 13.0.0     | MIT-CMU                                            |
+| tqdm                   | 4.70.1     | MPL-2.0 AND MIT                                    |
+| certifi                | 2026.10.23 | Mozilla Public License 2.0 (MPL 2.0)               |
+| typing_extensions      | 4.16.0     | PSF-2.0                                            |

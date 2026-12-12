@@ -9,3 +9,4 @@ pytesseract
 kiwipiepy
 pytest
 httpx
+pip-licenses
