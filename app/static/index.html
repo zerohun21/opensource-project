@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark" data-icon="shield" data-size="18"></span>MaskMyInfo</div>
+    <button class="brand" id="home" type="button" aria-label="MaskMyInfo — 처음 화면으로" title="처음 화면으로"><span class="brand-mark" data-icon="shield" data-size="18"></span>MaskMyInfo</button>
     <span class="local-badge" title="파일은 인터넷으로 보내지 않습니다"><span data-icon="lock" data-size="14"></span>이 컴퓨터 안에서만 처리</span>
     <span class="spacer"></span>
     <span class="doc-name" id="doc-name"></span>
@@ -44,6 +44,8 @@
 
       <div class="viewer-col">
         <div class="toolbar" role="toolbar" aria-label="보기 도구">
+          <button class="btn ghost sm" id="to-start" type="button" aria-label="처음 화면으로"><span data-icon="back" data-size="16"></span>처음으로</button>
+          <span class="grow" aria-hidden="true"></span>
           <button class="icon-btn" id="prev-page" aria-label="이전 쪽" title="이전 쪽" data-icon="prev"></button>
           <span class="readout" id="page-readout" aria-live="polite">1 / 1</span>
           <button class="icon-btn" id="next-page" aria-label="다음 쪽" title="다음 쪽" data-icon="next"></button>
@@ -54,6 +56,8 @@
           <button class="icon-btn" id="zoom-fit" aria-label="폭 맞춤" title="폭 맞춤" data-icon="fit"></button>
           <span class="sep" aria-hidden="true"></span>
           <button class="icon-btn" id="undo" aria-label="실행 취소 (⌘Z / Ctrl+Z)" title="실행 취소 (⌘Z / Ctrl+Z)" data-icon="undo" disabled></button>
+          <span class="grow" aria-hidden="true"></span>
+          <span class="toolbar-balance" aria-hidden="true"></span>
         </div>
         <div class="viewer" id="viewer"><div class="pages" id="pages"></div></div>
       </div>
@@ -77,11 +81,12 @@
     <section class="done" id="screen-done" hidden aria-label="가리기 결과">
       <div class="viewer" id="done-viewer"><div class="pages" id="done-pages"></div></div>
       <aside class="result">
+        <button class="btn ghost sm back" id="to-review" type="button"><span data-icon="back" data-size="16"></span>검토로 돌아가기</button>
         <div class="verify-card" id="verify-card" role="status"></div>
         <div class="stats" id="stats"></div>
         <a class="btn primary lg block" id="dl-masked" download="masked.pdf"><span data-icon="download"></span>가린 PDF 내려받기</a>
         <a class="btn lg block" id="dl-report" download="report.pdf"><span data-icon="file"></span>검증 보고서</a>
-        <p class="note">결과와 보고서는 30분 뒤 이 컴퓨터에서 자동으로 지워져요. 올린 원본은 이미 지웠어요.</p>
+        <p class="note">결과와 원본은 ‘처음으로’를 누르거나 30분이 지나면 이 컴퓨터에서 지워져요. 검토로 돌아가 고친 뒤 다시 가릴 수 있어요.</p>
         <button class="link again" id="again">다른 파일 가리기</button>
       </aside>
     </section>

@@ -1,12 +1,14 @@
 """FastAPI 서버 진입점. 업로드·검토 화면(3단계 사용자 확인)과 처리 API를 제공한다.
 
 개인정보 원문은 응답·로그에 넣지 않는다. 후보는 위치·종류와 일부를 가린 preview만 내보낸다.
-업로드 원본은 가리기가 끝나면 바로 지우고, 결과·보고서는 TTL(30분) 뒤 요청이 올 때 지운다.
+원본·결과·보고서는 (a) DELETE /api/docs/{id}(처음으로·새 파일) (b) 마지막 가리기 뒤 TTL(30분) (c) 서버 재시작
+중 먼저 오는 때에 폴더째 지운다. 원본을 남겨 두는 건 검토로 돌아가 다시 가리기 위해서다.
 """
 
 from __future__ import annotations
 
 import re
+import os
 import shutil
 import time
 import uuid
@@ -17,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -179,12 +181,23 @@ def mask(doc_id: str, req: MaskRequest) -> FileResponse:
     dst = d / "masked.pdf"
     mask_pdf(src, pages, targets, dst)
     result = verify(dst, targets, declined)
-    make_report(result, f"업로드 문서 {doc_id[:8]}", d / "report.pdf")
-    src.unlink()  # 원본(개인정보 포함)은 더 쓸 일이 없다
+    make_report(result, f"업로드 문서 {doc_id[:8]}", d / "report.pdf")  # 다시 가리면 덮어쓴다
+    os.utime(d)  # TTL은 마지막 가리기부터 센다(파일 덮어쓰기는 폴더 시각을 안 바꾼다)
     return FileResponse(
         dst, media_type="application/pdf", filename="masked.pdf",
         headers={"X-Verify": result.status},
     )
+
+
+@app.delete("/api/docs/{doc_id}", status_code=204)
+def delete_doc(doc_id: str) -> Response:
+    """원본·결과·보고서를 폴더째 지운다. 이미 없어도 204(여러 번 불러도 같은 결과)."""
+    try:
+        uuid.UUID(doc_id)
+    except ValueError:
+        raise HTTPException(404, "문서를 찾을 수 없습니다") from None
+    shutil.rmtree(OUTPUTS / doc_id, ignore_errors=True)
+    return Response(status_code=204)
 
 
 @app.get("/api/docs/{doc_id}/masked")

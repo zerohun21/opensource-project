@@ -26,6 +26,11 @@ const state = {
   nextId: 0,
 };
 let pageEls = [];  // {wrap, canvas, overlay, task}
+let donePdf = null; // 완료 화면의 결과 PDF(pdf.js)
+// pdf.js 6은 문서 객체에 destroy()가 없고 loadingTask.destroy()로 정리한다(워커 종료).
+// 새 문서를 먼저 연 뒤에 이전 문서를 정리해, 정리 중인 문서를 화면이 쓰지 않게 한다.
+const retire = (doc) => { doc?.loadingTask.destroy().catch(() => {}); };
+let retired = [];
 let renderSeq = 0;
 
 // ── 공통 ──
@@ -35,10 +40,79 @@ document.querySelectorAll("[data-icon]").forEach((el) => {
 $("kind-chips").innerHTML = KINDS.filter((k) => k !== "manual")
   .map((k) => `<li class="chip"><span class="dot" style="--c:var(--k-${k})"></span>${LABEL[k]}</li>`).join("");
 
+// ── 화면 이동: History API로 관리해 브라우저 뒤로/앞으로(⌘[, 마우스 뒤로 버튼)와 맞춘다 ──
+// 기록 항목 = {screen, doc}. doc이 지금 열린 문서와 다르면(이미 지운 문서) 시작 화면으로 본다.
+let here = "start";
 function show(screen) {
   for (const s of ["start", "review", "done"]) $(`screen-${s}`).hidden = s !== screen;
   $("toast").classList.remove("show"); // 이전 화면 알림은 새 화면으로 넘기지 않는다
+  here = screen;
 }
+
+function navigate(screen) {
+  show(screen);
+  history.pushState({ screen, doc: state.doc?.id ?? null }, "");
+}
+history.replaceState({ screen: "start", doc: null }, ""); // 새로고침하면 시작 화면
+
+// 끈 상자나 직접 추가한 상자가 있으면 '작업한 내용'이 있다
+const dirty = () => !!state.doc && state.items.some((it) => !it.on || it.manual);
+
+// 지금 문서를 버린다: 서버의 원본·결과·보고서를 지우고(실패해도 30분 TTL이 지운다) 화면 상태를 비운다
+function discardDoc({ keepalive = false } = {}) {
+  const id = state.doc?.id;
+  if (id) fetch(`api/docs/${id}`, { method: "DELETE", keepalive }).catch(() => {});
+  retired.push(state.pdf, donePdf); // 다음 문서가 열린 뒤에 정리한다
+  Object.assign(state, { doc: null, pdf: null, items: [], history: [], selected: null });
+  donePdf = null;
+  $("doc-name").textContent = "";
+}
+
+// 떠나도 되는지 묻는다(검토 중 작업이 있거나, 완료 화면에서 결과를 버릴 때)
+async function okToLeave(from) {
+  if (from === "review" && dirty()) {
+    return confirmDialog("처음 화면으로 갈까요?", "작업 내용이 사라집니다. 끈 상자와 직접 추가한 상자가 모두 없어져요.", "처음으로");
+  }
+  if (from === "done") {
+    return confirmDialog("처음 화면으로 갈까요?", "가린 결과와 원본이 이 컴퓨터에서 지워져요. 가린 PDF를 내려받았는지 확인하세요.", "처음으로");
+  }
+  return true;
+}
+
+async function goHome() {
+  if (here === "start" || !(await okToLeave(here))) return;
+  discardDoc();
+  navigate("start");
+  $("file-input").focus();
+}
+
+window.addEventListener("popstate", async (e) => {
+  const want = e.state || { screen: "start", doc: null };
+  const sameDoc = !!state.doc && want.doc === state.doc.id;
+  if (want.screen === "start" || !sameDoc) {
+    if (here === "start") return show("start");
+    const from = here;
+    if (!(await okToLeave(from))) {
+      history.pushState({ screen: from, doc: state.doc.id }, ""); // 취소: 떠나기 전 화면으로 되돌린다
+      return;
+    }
+    discardDoc();
+    show("start");
+    history.replaceState({ screen: "start", doc: null }, "");
+    return;
+  }
+  if (want.screen === "done" && !donePdf) return show("review");
+  show(want.screen);
+  if (want.screen === "review") { if (state.fit) applyZoom(); sync(); }
+});
+
+// 탭을 닫거나 새로고침하면 서버에 남은 파일을 지운다(sendBeacon은 POST만 보내서 쓰지 않는다)
+window.addEventListener("pagehide", () => { if (state.doc) discardDoc({ keepalive: true }); });
+window.addEventListener("pageshow", (e) => { if (e.persisted && here !== "start") { show("start"); history.replaceState({ screen: "start", doc: null }, ""); } });
+
+$("home").addEventListener("click", goHome);
+$("to-start").addEventListener("click", goHome);
+$("to-review").addEventListener("click", () => history.back());
 
 let toastTimer;
 function toast(msg) {
@@ -89,8 +163,11 @@ async function takeFile(file) {
     if ($("screen-start").hidden) toast(msg); else startError(msg);
     return;
   }
-  if (!$("screen-review").hidden &&
-      !(await confirmDialog("새 파일로 바꿀까요?", "지금 검토 중인 내용은 사라져요.", "새 파일 열기"))) return;
+  if (here !== "start") {
+    const text = here === "done" ? "가린 결과와 원본이 이 컴퓨터에서 지워져요." : "지금 검토 중인 내용은 사라져요.";
+    if (!(await confirmDialog("새 파일로 바꿀까요?", text, "새 파일 열기"))) return;
+    discardDoc();
+  }
   await upload(file);
 }
 
@@ -133,6 +210,7 @@ async function upload(file) {
     }
     const doc = await res.json();
     const pdf = await pdfjs.getDocument({ url: `api/docs/${doc.id}/pdf`, ...PDF_OPTS }).promise;
+    retired.splice(0).forEach(retire);
     $("doc-name").textContent = file.name;
     openReview(doc, pdf);
   } catch (err) {
@@ -155,7 +233,7 @@ function openReview(doc, pdf) {
   state.collapsed.clear();
   state.current = 0;
   state.fit = true;
-  show("review");
+  navigate("review");
   buildPages();
   buildThumbs();
   buildPanel();
@@ -542,10 +620,9 @@ const VERDICT = {
     more: ["보고서에서 확인하지 못한 쪽을 볼 수 있어요.", "스캔본이라면 결과를 직접 한 번 더 살펴보세요."] },
   fail: { icon: "xCircle", title: "검증 실패",
     text: "결과 파일에 개인정보가 남아 있을 수 있어요. 이 파일은 그대로 공유하지 마세요.",
-    more: ["검증 보고서에서 어느 쪽에 무엇이 남았는지 확인하세요.", "‘다른 파일 가리기’로 원본을 다시 올려 빠진 곳을 추가하세요."] },
+    more: ["검증 보고서에서 어느 쪽에 무엇이 남았는지 확인하세요.", "‘검토로 돌아가기’를 눌러 빠진 곳을 추가하고 다시 가리세요."] },
 };
 
-let donePdf = null;
 async function openDone(status, targets, declinedCount) {
   const v = VERDICT[status] || VERDICT.fail;
   const card = $("verify-card");
@@ -558,10 +635,13 @@ async function openDone(status, targets, declinedCount) {
     `<div class="stat"><b>${pages}쪽</b><span>가린 곳이 있는 쪽</span></div>` +
     (declinedCount ? `<div class="stat"><b>${declinedCount}건</b><span>가리지 않기로 한 후보</span></div>` : "");
   const id = state.doc.id;
-  $("dl-masked").href = `api/docs/${id}/masked`;
-  $("dl-report").href = `api/docs/${id}/report`;
-  donePdf = await pdfjs.getDocument({ url: `api/docs/${id}/masked`, ...PDF_OPTS }).promise;
-  show("done");
+  const v2 = Date.now(); // 다시 가리면 같은 주소의 파일이 바뀌므로 캐시를 피한다
+  $("dl-masked").href = `api/docs/${id}/masked?v=${v2}`;
+  $("dl-report").href = `api/docs/${id}/report?v=${v2}`;
+  const old = donePdf; // 다시 가리기: 새 결과를 연 뒤에 이전 결과를 정리한다
+  donePdf = await pdfjs.getDocument({ url: `api/docs/${id}/masked?v=${v2}`, ...PDF_OPTS }).promise;
+  retire(old);
+  navigate("done");
   await renderDone();
   $("dl-masked").focus();
 }
@@ -596,10 +676,4 @@ async function renderDone() {
   }
 }
 
-$("again").addEventListener("click", () => {
-  donePdf = null;
-  state.doc = null;
-  $("doc-name").textContent = "";
-  show("start");
-  $("file-input").focus();
-});
+$("again").addEventListener("click", goHome);

@@ -65,8 +65,8 @@ def test_mask(client: TestClient) -> None:
     assert res.status_code == 200
     assert res.content.startswith(b"%PDF-")
     assert res.headers["X-Verify"] == EXPECTED_OK
-    assert not (main.OUTPUTS / doc["id"] / "source.pdf").exists()  # 원본은 가리기 직후 삭제
-    assert client.get(f"/api/docs/{doc['id']}/pdf").status_code == 404
+    # 검토로 돌아가 다시 가리기 위해 원본은 남는다
+    assert client.get(f"/api/docs/{doc['id']}/pdf").status_code == 200
 
     rep = client.get(f"/api/docs/{doc['id']}/report")
     assert rep.status_code == 200
@@ -74,6 +74,18 @@ def test_mask(client: TestClient) -> None:
 
     masked = client.get(f"/api/docs/{doc['id']}/masked")
     assert masked.status_code == 200 and masked.content == res.content
+
+    # 같은 문서를 고쳐서 다시 가리면 결과를 덮어쓴다
+    again = client.post(f"/api/docs/{doc['id']}/mask", json={"targets": targets[:1]})
+    assert again.status_code == 200
+    assert client.get(f"/api/docs/{doc['id']}/masked").content == again.content != res.content
+
+    # 처음으로/새 파일: 폴더째 삭제
+    assert client.delete(f"/api/docs/{doc['id']}").status_code == 204
+    assert client.get(f"/api/docs/{doc['id']}/pdf").status_code == 404
+    assert not (main.OUTPUTS / doc["id"]).exists()
+    assert client.delete(f"/api/docs/{doc['id']}").status_code == 204  # 두 번 불러도 같음
+    assert client.delete("/api/docs/not-a-uuid").status_code == 404
 
 
 def test_preview_is_partially_masked(client: TestClient) -> None:
