@@ -11,7 +11,7 @@ MaskMyInfo는 아래 오픈소스를 사용한다. (초안 — 의존성 확정 
 | 5 | Tesseract OCR | 스캔본 글자 인식 엔진 | Apache-2.0 |
 | 6 | pytesseract | Tesseract 파이썬 래퍼 | Apache-2.0 |
 | 7 | kiwipiepy | 한국어 형태소 분석(이름 탐지) | Apache-2.0 |
-| 8 | Noto Sans KR | 한글 투명 글자·보고서 폰트 (`fonts/NotoSansKR-Variable.ttf`, google/fonts `ofl/notosanskr` 가변 TTF, 라이선스 전문 `fonts/OFL.txt`) | SIL OFL-1.1 |
+| 8 | Noto Sans KR | 보고서 폰트·Docker 한글 렌더링 대체 폰트 (`fonts/NotoSansKR-Variable.ttf`, google/fonts `ofl/notosanskr` 가변 TTF, 라이선스 전문 `fonts/OFL.txt`) | SIL OFL-1.1 |
 | 9 | opencv-python-headless | 이미지 전처리, 영역 칠하기, 얼굴 탐지 실행 | Apache-2.0 (패키징 스크립트 MIT) |
 | 10 | YuNet 모델 | 얼굴 탐지 모델 | MIT |
 | 11 | FastAPI | 웹 서버 | MIT |
@@ -66,3 +66,10 @@ MaskMyInfo는 아래 오픈소스를 사용한다. (초안 — 의존성 확정 
 | tqdm                   | 4.70.1     | MPL-2.0 AND MIT                                    |
 | certifi                | 2026.10.23 | Mozilla Public License 2.0 (MPL 2.0)               |
 | typing_extensions      | 4.16.0     | PSF-2.0                                            |
+
+## Docker 이미지에 포함되는 시스템 패키지 (pip-licenses 점검 대상 밖, 수동 관리)
+| 이름 | 역할 | 라이선스 |
+|---|---|---|
+| tesseract-ocr, tesseract-ocr-kor | OCR 엔진·한국어 학습 데이터 | Apache-2.0 |
+| Leptonica (tesseract 의존) | 이미지 처리 라이브러리 | BSD-2-Clause 계열 (Leptonica License) |
+| python:3.12-slim (Debian) | 기반 이미지 | 각 패키지 라이선스 (Debian) |
