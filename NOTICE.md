@@ -23,6 +23,13 @@ MaskMyInfo는 아래 오픈소스를 사용한다. (초안 — 의존성 확정 
 ## FFmpeg (OpenCV 포함 구성요소)
 `opencv-python-headless` 패키지에는 FFmpeg이 포함되어 있으며, FFmpeg은 **LGPL-2.1** 라이선스를 따른다. MaskMyInfo는 FFmpeg을 수정하지 않고 **원본 그대로 동적 링크로 사용**한다.
 
+## Docker 이미지에 포함되는 시스템 패키지 (pip-licenses 점검 대상 밖, 수동 관리)
+| 이름 | 역할 | 라이선스 |
+|---|---|---|
+| tesseract-ocr, tesseract-ocr-kor | OCR 엔진·한국어 학습 데이터 | Apache-2.0 |
+| Leptonica (tesseract 의존) | 이미지 처리 라이브러리 | BSD-2-Clause 계열 (Leptonica License) |
+| python:3.12-slim (Debian) | 기반 이미지 | 각 패키지 라이선스 (Debian) |
+
 ## Python 패키지 전체 목록 (pip-licenses 자동 생성)
 
 | Name                   | Version    | License                                            |
@@ -66,10 +73,3 @@ MaskMyInfo는 아래 오픈소스를 사용한다. (초안 — 의존성 확정 
 | tqdm                   | 4.70.1     | MPL-2.0 AND MIT                                    |
 | certifi                | 2026.10.23 | Mozilla Public License 2.0 (MPL 2.0)               |
 | typing_extensions      | 4.16.0     | PSF-2.0                                            |
-
-## Docker 이미지에 포함되는 시스템 패키지 (pip-licenses 점검 대상 밖, 수동 관리)
-| 이름 | 역할 | 라이선스 |
-|---|---|---|
-| tesseract-ocr, tesseract-ocr-kor | OCR 엔진·한국어 학습 데이터 | Apache-2.0 |
-| Leptonica (tesseract 의존) | 이미지 처리 라이브러리 | BSD-2-Clause 계열 (Leptonica License) |
-| python:3.12-slim (Debian) | 기반 이미지 | 각 패키지 라이선스 (Debian) |
