@@ -4,44 +4,106 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MaskMyInfo</title>
-  <style>
-    :root { --bg: #f4f4f5; --fg: #18181b; --panel: #fff; --line: #d4d4d8; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
-    header { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
-             padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-    header h1 { font-size: 18px; margin: 0 12px 0 0; }
-    button { font: inherit; padding: 6px 14px; cursor: pointer; }
-    button:disabled { cursor: default; opacity: .5; }
-    #status { font-size: 14px; color: #52525b; }
-    .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; }
-    .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 4px;
-                           background: var(--c); vertical-align: -1px; }
-    main { padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
-    .page { position: relative; box-shadow: 0 1px 4px rgba(0,0,0,.2); background: #fff; }
-    .page canvas { display: block; }
-    .overlay { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
-    .box { position: absolute; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 25%, transparent);
-           cursor: pointer; box-sizing: border-box; }
-    .box.off { border-style: dashed; background: transparent; opacity: .55; }
-    .box.drawing { border-style: dotted; pointer-events: none; }
-    .badge { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; }
-    .badge.pass { background: #059669; }
-    .badge.fail { background: #dc2626; }
-    .badge.partial { background: #d97706; }
-    #report { font-size: 14px; }
-  </style>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231e3a8a'/%3E%3Cpath d='M12 19s5-2.5 5-6.3V8l-5-1.9L7 8v4.7c0 3.8 5 6.3 5 6.3z' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>MaskMyInfo</h1>
-    <input id="file" type="file" accept="application/pdf">
-    <button id="mask" disabled>가리기</button>
-    <span id="verify" class="badge" hidden></span>
-    <a id="report" hidden download="report.pdf">보고서 다운로드</a>
-    <span id="status">PDF를 고르면 개인정보 후보를 찾아 보여 줍니다.</span>
-    <div class="legend" id="legend"></div>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" data-icon="shield" data-size="18"></span>MaskMyInfo</div>
+    <span class="local-badge" title="파일은 인터넷으로 보내지 않습니다"><span data-icon="lock" data-size="14"></span>이 컴퓨터 안에서만 처리</span>
+    <span class="spacer"></span>
+    <span class="doc-name" id="doc-name"></span>
   </header>
-  <main id="pages"></main>
+
+  <main>
+    <!-- A. 시작 -->
+    <section class="start" id="screen-start" aria-label="PDF 올리기">
+      <div class="drop-card" id="drop-card">
+        <div id="start-idle">
+          <span class="drop-icon" data-icon="upload" data-size="28"></span>
+          <h1>PDF를 여기에 끌어다 놓으세요</h1>
+          <p>이름·학번·주민등록번호·전화번호·이메일·얼굴을 찾아, 원본 글자째 지운 새 PDF를 만들어요.</p>
+          <p class="or">또는</p>
+          <label class="btn primary lg" for="file-input"><span data-icon="file"></span>PDF 선택</label>
+          <input class="sr-only" id="file-input" type="file" accept="application/pdf,.pdf">
+          <ul class="chips" id="kind-chips" aria-label="찾는 개인정보 종류"></ul>
+          <span class="trust"><span data-icon="lock" data-size="16"></span>파일은 인터넷으로 보내지 않고 이 컴퓨터 안에서만 처리해요.</span>
+        </div>
+        <div class="busy" id="start-busy" hidden role="status" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <strong>개인정보를 찾고 있어요…</strong>
+          <p id="busy-file"></p>
+        </div>
+        <div class="error" id="start-error" role="alert" hidden></div>
+      </div>
+    </section>
+
+    <!-- B. 검토 -->
+    <section class="review" id="screen-review" hidden aria-label="찾은 개인정보 검토">
+      <nav class="thumbs" id="thumbs" aria-label="쪽 썸네일"></nav>
+
+      <div class="viewer-col">
+        <div class="toolbar" role="toolbar" aria-label="보기 도구">
+          <button class="icon-btn" id="prev-page" aria-label="이전 쪽" title="이전 쪽" data-icon="prev"></button>
+          <span class="readout" id="page-readout" aria-live="polite">1 / 1</span>
+          <button class="icon-btn" id="next-page" aria-label="다음 쪽" title="다음 쪽" data-icon="next"></button>
+          <span class="sep" aria-hidden="true"></span>
+          <button class="icon-btn" id="zoom-out" aria-label="축소" title="축소" data-icon="minus"></button>
+          <span class="readout" id="zoom-readout">100%</span>
+          <button class="icon-btn" id="zoom-in" aria-label="확대" title="확대" data-icon="plus"></button>
+          <button class="icon-btn" id="zoom-fit" aria-label="폭 맞춤" title="폭 맞춤" data-icon="fit"></button>
+          <span class="sep" aria-hidden="true"></span>
+          <button class="icon-btn" id="undo" aria-label="실행 취소 (⌘Z / Ctrl+Z)" title="실행 취소 (⌘Z / Ctrl+Z)" data-icon="undo" disabled></button>
+        </div>
+        <div class="viewer" id="viewer"><div class="pages" id="pages"></div></div>
+      </div>
+
+      <aside class="panel" aria-label="찾은 개인정보 목록">
+        <div class="panel-head">
+          <h2>찾은 개인정보</h2>
+          <div class="summary" id="summary"></div>
+          <p class="tip">상자를 누르면 켜고 끌 수 있어요. 문서의 빈 곳을 드래그하면 직접 추가해요.</p>
+          <label class="select-all"><input type="checkbox" id="select-all"> 모두 선택</label>
+        </div>
+        <div class="groups" id="groups"></div>
+        <div class="panel-foot">
+          <button class="btn primary lg block" id="run-mask" disabled>가리기 실행 (0건)</button>
+          <p>원본 파일은 바뀌지 않아요.</p>
+        </div>
+      </aside>
+    </section>
+
+    <!-- C. 완료 -->
+    <section class="done" id="screen-done" hidden aria-label="가리기 결과">
+      <div class="viewer" id="done-viewer"><div class="pages" id="done-pages"></div></div>
+      <aside class="result">
+        <div class="verify-card" id="verify-card" role="status"></div>
+        <div class="stats" id="stats"></div>
+        <a class="btn primary lg block" id="dl-masked" download="masked.pdf"><span data-icon="download"></span>가린 PDF 내려받기</a>
+        <a class="btn lg block" id="dl-report" download="report.pdf"><span data-icon="file"></span>검증 보고서</a>
+        <p class="note">결과와 보고서는 30분 뒤 이 컴퓨터에서 자동으로 지워져요. 올린 원본은 이미 지웠어요.</p>
+        <button class="link again" id="again">다른 파일 가리기</button>
+      </aside>
+    </section>
+  </main>
+
+  <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
+    <div><span data-icon="upload" data-size="40"></span>여기에 놓으면 개인정보를 찾기 시작해요</div>
+  </div>
+  <div class="working" id="working" hidden role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div><span>가리고 다시 검증하는 중이에요…</span>
+  </div>
+
+  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <div class="actions">
+      <button class="btn" id="confirm-cancel">취소</button>
+      <button class="btn primary" id="confirm-ok"></button>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
   <script type="module" src="app.js"></script>
 </body>
 </html>

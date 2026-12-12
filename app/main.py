@@ -1,11 +1,12 @@
 """FastAPI 서버 진입점. 업로드·검토 화면(3단계 사용자 확인)과 처리 API를 제공한다.
 
-개인정보 원문은 응답·로그에 넣지 않는다. 후보는 위치·종류만 내보낸다.
+개인정보 원문은 응답·로그에 넣지 않는다. 후보는 위치·종류와 일부를 가린 preview만 내보낸다.
 업로드 원본은 가리기가 끝나면 바로 지우고, 결과·보고서는 TTL(30분) 뒤 요청이 올 때 지운다.
 """
 
 from __future__ import annotations
 
+import re
 import shutil
 import time
 import uuid
@@ -21,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from core.detect import detect_all
-from core.models import BBox, Candidate, Kind
+from core.models import BBox, Candidate, Kind, Page
 from core.reader import read_pdf
 from core.report import make_report
 from core.verifier import verify
@@ -76,6 +77,40 @@ def _doc_file(doc_id: str, name: str) -> Path:
     return f
 
 
+def _mask_value(kind: Kind, raw: str) -> str:
+    """검토 패널에 보여 줄, 일부만 보이게 가린 값. 원문 전체는 절대 돌려주지 않는다."""
+    if kind == Kind.FACE:
+        return "얼굴 사진"
+    s = raw.strip()
+    if not s:
+        return ""
+    digits = re.sub(r"\D", "", s)
+    if kind == Kind.NAME:
+        return "*" if len(s) == 1 else s[0] + "*" * max(len(s) - 2, 1) + (s[-1] if len(s) > 2 else "")
+    if kind == Kind.RRN:
+        return f"{digits[:6]}-{digits[6]}******" if len(digits) >= 7 else "*" * len(s)
+    if kind == Kind.PHONE:
+        parts = re.findall(r"\d+", s)
+        if len(parts) >= 3:
+            return f"{parts[0]}-{'*' * len(parts[1])}-{parts[-1]}"
+        return digits[:3] + "*" * (len(digits) - 7) + digits[-4:] if len(digits) >= 8 else "*" * len(digits)
+    if kind == Kind.EMAIL:
+        local, _, domain = s.partition("@")
+        return f"{local[:2]}***@{domain}" if domain else f"{s[:2]}***"
+    if kind == Kind.STUDENT_ID:
+        return f"{digits[:4]}****"
+    return ""
+
+
+def _preview(page: Page, c: Candidate) -> str:
+    """후보 상자 안에 중심이 있는 글자를 모아 _mask_value로 가린다."""
+    raw = "".join(
+        ch for w in page.words for ch, b in zip(w.text, w.chars)
+        if c.bbox.x0 <= (b.x0 + b.x1) / 2 <= c.bbox.x1 and c.bbox.y0 <= (b.y0 + b.y1) / 2 <= c.bbox.y1
+    )
+    return _mask_value(c.kind, raw)
+
+
 @app.post("/api/docs")
 async def upload(request: Request) -> dict[str, Any]:
     """본문의 PDF 바이트를 저장하고 1·2단계(읽기·찾기)를 돌려 후보를 돌려준다."""
@@ -103,7 +138,8 @@ async def upload(request: Request) -> dict[str, Any]:
         "id": doc_id,
         "pages": [{"index": p.index, "width": p.width, "height": p.height} for p in pages],
         "candidates": [
-            {"id": i, "page": c.page, "kind": str(c.kind), "bbox": asdict(c.bbox), "score": c.score, "source": c.source}
+            {"id": i, "page": c.page, "kind": str(c.kind), "bbox": asdict(c.bbox), "score": c.score,
+             "source": c.source, "preview": _preview(pages[c.page], c)}
             for i, c in enumerate(candidates)
         ],
     }
@@ -149,6 +185,12 @@ def mask(doc_id: str, req: MaskRequest) -> FileResponse:
         dst, media_type="application/pdf", filename="masked.pdf",
         headers={"X-Verify": result.status},
     )
+
+
+@app.get("/api/docs/{doc_id}/masked")
+def masked_pdf(doc_id: str) -> FileResponse:
+    """완료 화면 미리보기·내려받기용 결과 PDF."""
+    return FileResponse(_doc_file(doc_id, "masked.pdf"), media_type="application/pdf", filename="masked.pdf")
 
 
 @app.get("/api/docs/{doc_id}/report")
