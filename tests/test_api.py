@@ -50,6 +50,9 @@ def test_get_pdf(client: TestClient) -> None:
 def test_static_index(client: TestClient) -> None:
     assert "app.js" in client.get("/").text
     assert client.get("/pdfjs/pdf.min.mjs").headers["content-type"].startswith("text/javascript")
+    # 폰트 미내장 한글 PDF 미리보기에 필요한 pdf.js 자원(없으면 글자가 안 보인다)
+    assert client.get("/pdfjs/cmaps/UniKS-UCS2-H.bcmap").status_code == 200
+    assert client.get("/style.css").status_code == 200
 
 
 def test_mask(client: TestClient) -> None:
@@ -68,6 +71,32 @@ def test_mask(client: TestClient) -> None:
     rep = client.get(f"/api/docs/{doc['id']}/report")
     assert rep.status_code == 200
     assert rep.content.startswith(b"%PDF")
+
+    masked = client.get(f"/api/docs/{doc['id']}/masked")
+    assert masked.status_code == 200 and masked.content == res.content
+
+
+def test_preview_is_partially_masked(client: TestClient) -> None:
+    res = client.post("/api/docs", content=SAMPLE.read_bytes())
+    previews = {c["kind"]: c["preview"] for c in res.json()["candidates"]}
+    assert previews["phone"] == "010-****-5678"
+    assert previews["rrn"] == "900101-1******"
+    assert previews["email"] == "gi***@example.com"
+    assert previews["student_id"] == "2026****"
+    assert "홍*동" in {c["preview"] for c in res.json()["candidates"] if c["kind"] == "name"}
+    for raw in ("010-1234-5678", "홍길동", "900101-1234567", "gildong.hong@example.com", "20261234"):
+        assert raw not in res.text
+
+
+def test_mask_value_rules() -> None:
+    from core.models import Kind
+
+    assert main._mask_value(Kind.PHONE, "01012345678") == "010****5678"
+    assert main._mask_value(Kind.PHONE, "02-123-4567") == "02-***-4567"
+    assert main._mask_value(Kind.NAME, "남궁민수") == "남**수"
+    assert main._mask_value(Kind.NAME, "이훈") == "이*"
+    assert main._mask_value(Kind.FACE, "") == "얼굴 사진"
+    assert main._mask_value(Kind.EMAIL, "") == ""
 
 
 def test_expired_docs_are_purged(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
